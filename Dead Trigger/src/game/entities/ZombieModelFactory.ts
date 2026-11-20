@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ZombieStats } from '../config/zombies';
+import { enableEntityShadows } from '../environment/LightingSystem';
 
 export interface ZombieModelResult {
     mesh: THREE.Group;
@@ -67,28 +68,30 @@ export function createZombieModel(zData: ZombieStats, type: string): ZombieModel
     shadowMesh.position.y = 0.015;
     root.add(shadowMesh);
 
-    // Shared Palette Materials
-    const darkClothMat = new THREE.MeshLambertMaterial({ color: 0x1a1e24 });
-    const boneMat = new THREE.MeshLambertMaterial({ color: 0xe8e2d5 });
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x22242a, roughness: 0.45, metalness: 0.75 });
-    const goreMat = new THREE.MeshLambertMaterial({ color: 0x8a1515 });
+    // Shared Palette Materials with PBR depth & gritty texturing
+    const darkClothMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.88, metalness: 0.08 });
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xdfd8cb, roughness: 0.65, metalness: 0.05 });
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x24272e, roughness: 0.35, metalness: 0.82 });
+    const goreMat = new THREE.MeshStandardMaterial({ color: 0x821010, roughness: 0.38, metalness: 0.15 });
 
-    // Eye Glow Setup
-    let eyeColor = 0xff8800; // Walker: Glowing Amber
-    if (archetype === 'runner') eyeColor = 0xff1100; // Runner: Neon Crimson
-    else if (archetype === 'archer') eyeColor = 0x00ffff; // Archer: Cyan Spectral
+    // Eye Glow Setup with enhanced bloom response
+    let eyeColor = 0xff9900; // Walker: Intense Amber
+    if (archetype === 'runner') eyeColor = 0xff1500; // Runner: Neon Crimson
+    else if (archetype === 'archer') eyeColor = 0x00f0ff; // Archer: Cyan Spectral
     else if (archetype === 'screamer') eyeColor = 0xff00ea; // Screamer: Necrotic Magenta
     else if (archetype === 'bloater') eyeColor = 0x76ff03; // Bloater: Toxic Lime
-    else if (archetype === 'brute') eyeColor = 0xff4500; // Brute: Molten Orange
+    else if (archetype === 'brute') eyeColor = 0xff4d00; // Brute: Molten Orange
     else if (archetype === 'slime' || archetype === 'minislime') eyeColor = 0x00ff88; // Slime: Bio Acid Emerald
     else if (archetype === 'orc') eyeColor = 0xffcc00; // Orc: Menacing Gold
-    else if (archetype === 'phantom') eyeColor = 0xbb00ff; // Phantom: Ethereal Violet
-    else if (archetype === 'firedemon') eyeColor = 0xff2200; // Fire Demon: Infernal Flame
+    else if (archetype === 'phantom') eyeColor = 0xbf00ff; // Phantom: Ethereal Violet
+    else if (archetype === 'firedemon') eyeColor = 0xff2a00; // Fire Demon: Infernal Flame
 
     const eyeMat = new THREE.MeshStandardMaterial({
-        color: 0x110000,
+        color: 0x050505,
         emissive: eyeColor,
-        emissiveIntensity: 3.0,
+        emissiveIntensity: 4.2,
+        roughness: 0.1,
+        metalness: 0.1,
         toneMapped: false
     });
     eyeMaterials.push(eyeMat);
@@ -1098,6 +1101,8 @@ export function createZombieModel(zData: ZombieStats, type: string): ZombieModel
         rightLegPivot.add(legR);
         bodyGroup.add(rightLegPivot);
     }
+
+    enableEntityShadows(root, true, true);
 
     return {
         mesh: root,

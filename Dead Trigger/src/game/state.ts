@@ -7,7 +7,7 @@ export interface GameState {
     mouseJustPressed: boolean;
     menuOpen: string | null;
     paused: boolean;
-    settings: { gunVolume: number; gunBrightness: number; gunMetalness: number; envBrightness: number; timeMode: 'auto' | 'night' | 'day'; disableRealisticGuns: boolean; };
+    settings: { gunVolume: number; gunBrightness: number; gunMetalness: number; envBrightness: number; timeMode: 'auto' | 'night' | 'day'; disableRealisticGuns: boolean; performanceMode: boolean; chunkRenderDistance: number; };
     player: {
         primary: string;
         secondary: string;
@@ -25,10 +25,18 @@ export interface GameState {
         slideTime: number;
         slideDir: THREE.Vector3;
         slideLock: boolean;
+        feetY: number;
+        bodyHeight: number;
+        eyeHeight: number;
+        radius: number;
+        grounded: boolean;
         envEchoDecay?: number;
         envEchoDelay?: number;
         extraZoomActive?: boolean;
         dlqExtraZoom?: boolean;
+        jumpCharge: number;
+        dashCharge: number;
+        dashTimer: number;
     };
     recoil: {
         camPitch: number;
@@ -87,16 +95,18 @@ export interface GameState {
 export const state: GameState = {
     gameMode: null, 
     keys: {}, mouse: false, mouseJustPressed: false, menuOpen: null, paused: false,
-    settings: { gunVolume: 0.1, gunBrightness: 2.0, gunMetalness: 0.97, envBrightness: 0.4, timeMode: 'auto', disableRealisticGuns: false }, 
+    settings: { gunVolume: 0.1, gunBrightness: 2.0, gunMetalness: 0.97, envBrightness: 0.4, timeMode: 'auto', disableRealisticGuns: false, performanceMode: false, chunkRenderDistance: 10 }, 
     player: { 
         primary: 'pistol', secondary: 'pistol', activeSlot: 1, weaponMode: 0, 
         burstsRemaining: 0, burstNextShotTime: 0, burstCooldownEnd: 0,
         velocity: new THREE.Vector3(), direction: new THREE.Vector3(), ads: false, adsFactor: 0, lastShot: 0,
         sliding: false, slideTime: 0, slideDir: new THREE.Vector3(), slideLock: false,
-        envEchoDecay: 0.3, envEchoDelay: 0.18, extraZoomActive: false, dlqExtraZoom: false
+        feetY: 0, bodyHeight: 1.9, eyeHeight: 1.75, radius: 0.42, grounded: true,
+        envEchoDecay: 0.3, envEchoDelay: 0.18, extraZoomActive: false, dlqExtraZoom: false,
+        jumpCharge: 0, dashCharge: 0, dashTimer: 0
     },
     recoil: { camPitch: 0, camYaw: 0, targetCamPitch: 0, targetCamYaw: 0, wepZ: 0, wepPitch: 0, targetWepZ: 0, targetWepPitch: 0, camPitchVelocity: 0, camYawVelocity: 0, accumulatedClimbPitch: 0, accumulatedClimbYaw: 0 },
-    gameplay: { spawns: false, prob: 0.1, kills: 0, lastZType: null },
+    gameplay: { spawns: true, prob: 0.3, kills: 0, lastZType: null },
     survival: {
         health: 1000, maxHealth: 1000, money: 0, wave: 1,
         zombiesKilledThisWave: 0, zombiesKilledThisPhase: 0, currentPhase: 0, activeZombies: 0,

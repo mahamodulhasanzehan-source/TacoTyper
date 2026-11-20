@@ -1,28 +1,51 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { SSRPass } from 'three/examples/jsm/postprocessing/SSRPass.js';
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
-import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { globals } from '../globals';
 import { state } from '../state';
-import { WEAPONS, SURVIVAL_WEAPONS, getWeaponTracerColor } from '../config/weapons';
+import { createSkySystem, computeCelestialState, computeSunAngleAndHeight } from '../environment/SkySystem';
+import { createCloudSystem } from '../environment/CloudSystem';
+import {
+    configureRendererAndShadowLights,
+    computeLightingParams,
+    computeClampedShadowDirection,
+    snapShadowTarget,
+    SHADOW_FRUSTUM_HALF,
+    createProceduralSkyEnvMap
+} from '../environment/LightingSystem';
+import { ChunkWorldManager } from '../environment/ChunkWorldManager';
+import { BEDROCK_Y } from '../environment/VoxelBlocks';
+import { updateZombieMovementAndPhysics, updateZombieOutOfRenderTeleport } from '../entities/ZombieMovement';
+import {
+    initLocalPlayerBody,
+    updatePlayerPhysics,
+    resetPlayerPhysicsAt,
+    getPlayerCenterPos,
+    getPlayerHitboxBox3,
+    canZombieMeleeHitPlayer,
+    getPlayerFeetY
+} from '../entities/PlayerPhysics';
+import { WEAPONS, SURVIVAL_WEAPONS, getWeaponTracerColor, getWeaponTrailMultiplier } from '../config/weapons';
 import { GUN_MODELS } from '../config/Gunposition';
 import { ZOMBIES, SURVIVAL_ZOMBIES, WAVE_CONFIGS } from '../config/zombies';
-import { playSound } from '../audio/AudioSys';
+import { playSound, updateAutoFireVolume } from '../audio/AudioSys';
 import { spawnZombies, spawnSurvivalZombies } from '../entities/ZombieManager';
 import { createFloatingText, createParticles, createHitscanTrail, createBulletTracerSegment } from '../entities/Particles';
 import { updateSurvivalHUD, updateBrightness, updateZombieHealthHUD } from '../ui/UIUtils';
+import { updateArmoryCompassDOM } from '../ui/ArmoryCompass';
 import { getActiveWeaponId, getActiveWeaponStats } from '../Utils';
 import { startReload } from './Input';
 import { buildWeaponMesh } from '../weapons/WeaponBuilder';
+import {
+    getWeaponMaxBlockPenetration,
+    executeHitscanShot,
+    stepBallisticBullet
+} from '../weapons/Ballistics';
 import { sendPlayerUpdate, sendPlayerShoot, otherPlayers, isMultiplayer, sendZombieDamage, sendPlayerDamage } from '../network';
 import { updateProximityAudio } from '../webrtc';
 import {
     killZombie,
     animateZombiePivots,
     triggerBloaterExplosion,
+    triggerTntExplosionEffects,
     triggerBruteSlam,
     triggerScreamerHowl,
     triggerBruteBoulderToss,
@@ -53,6 +76,10 @@ export function getHittableMeshes(includeEnv = false) {
         activeStoneBarricades.forEach(b => {
             b.meshes.forEach(m => meshes.push(m));
         });
+    } else {
+        activeStoneBarricades.forEach(b => {
+            b.meshes.forEach(m => meshes.push(m));
+        });
     }
     return meshes;
 }
@@ -70,6 +97,7 @@ let breathTime = 0;
 let sniperBreathTime = 0;
 let scopeSwayX = 0;
 let scopeSwayY = 0;
+let adsHoldTime = 0;
 let sprintFactor = 0;
 let crouchFactor = 0;
 let moveSwayX = 0;
@@ -86,113 +114,129 @@ const activeMuzzleFlashes: MuzzleFlash[] = [];
 let lastEnvCheckTime = 0;
 
 export function getEffectiveDayTimerRatio() {
-    if (state.settings.timeMode === 'day') return 0.25;
-    if (state.settings.timeMode === 'night') return 0.875;
-    return (globals.dayTimer % 240) / 240;
+    if (state.settings.timeMode === 'day') return 1 / 3;
+    if (state.settings.timeMode === 'night') return 5 / 6;
+    return (globals.dayTimer % 180) / 180;
 }
 
 export function getSunAngleAndHeight(timeRatio: number) {
-    let sunAngle: number;
-    let sunHeight: number;
-    
-    if (timeRatio < 0.75) {
-        // 3 minutes of day (0.0 to 0.75). Map 0 -> 0.75 to 0 -> PI.
-        const dayProgress = timeRatio / 0.75;
-        sunAngle = dayProgress * Math.PI;
-        sunHeight = Math.sin(sunAngle); // positive (0 to 1)
-    } else {
-        // 1 minute of night (0.75 to 1.0). Map 0.75 -> 1.0 to PI -> 2*PI.
-        const nightProgress = (timeRatio - 0.75) / 0.25;
-        sunAngle = Math.PI + nightProgress * Math.PI;
-        sunHeight = Math.sin(sunAngle); // negative (0 to -1)
-    }
-    
-    return {
-        sunAngle,
-        sunHeight,
-        sunDist: Math.cos(sunAngle)
-    };
+    return computeSunAngleAndHeight(timeRatio);
 }
 
+const _camWorldPos = new THREE.Vector3();
+
 export function updateEnvironmentLighting() {
-    const timeRatio = getEffectiveDayTimerRatio(); // 0 to 1
-    const { sunAngle, sunHeight, sunDist } = getSunAngleAndHeight(timeRatio);
-    
+    const timeRatio = getEffectiveDayTimerRatio();
+    const celestial = computeCelestialState(timeRatio);
+    globals.lastCelestialState = celestial;
+
+    const perfMode = state.settings.performanceMode;
+    const params = computeLightingParams(
+        celestial,
+        perfMode,
+        state.settings.gunBrightness
+    );
+
+    if (globals.camera) {
+        globals.camera.getWorldPosition(_camWorldPos);
+    } else if (globals.yawObj) {
+        _camWorldPos.copy(globals.yawObj.position);
+    }
+
+    if (globals.renderer) {
+        globals.renderer.shadowMap.enabled = params.castShadows;
+    }
+
     if (globals.dirLight) {
-        globals.dirLight.position.set(sunDist * 200, sunHeight * 200, sunDist * 50);
-        const intensity = Math.max(0, sunHeight);
-        globals.dirLight.intensity = intensity * (state.settings.disableRealisticGuns ? 0.7 : 1.5);
-        
-        if (globals.ambientLight) {
-            // Blend from night color (blueish) to day color (white/yellow)
-            const nightColor = new THREE.Color(0x050510);
-            const dayColor = new THREE.Color(0xffffff);
-            const mix = Math.max(0.0, intensity);
-            const currentAmb = nightColor.clone().lerp(dayColor, mix);
-            globals.ambientLight.color = currentAmb;
-            globals.ambientLight.intensity = Math.max(0.05, mix * (state.settings.disableRealisticGuns ? 0.4 : 0.8));
+        globals.dirLight.castShadow = params.castShadows;
+        if (perfMode) {
+            globals.dirLight.position.set(50, 100, 50);
+            globals.dirLight.target.position.set(0, 0, 0);
+            globals.dirLight.target.updateMatrixWorld();
+        } else {
+            const focusPos = globals.yawObj ? globals.yawObj.position : _camWorldPos;
+            const snapped = snapShadowTarget(focusPos, SHADOW_FRUSTUM_HALF, globals.shadowMapSize);
+            const activeCelestialDir = params.isMoonPhase ? celestial.moonDir : celestial.sunDir;
+            const shadowDir = computeClampedShadowDirection(activeCelestialDir, 0.16);
+
+            globals.dirLight.target.position.set(snapped.x, 0, snapped.z);
+            globals.dirLight.target.updateMatrixWorld();
+            globals.dirLight.position.set(
+                snapped.x + shadowDir.x * 120,
+                shadowDir.y * 120,
+                snapped.z + shadowDir.z * 120
+            );
         }
+        globals.dirLight.color.copy(params.dirLightColor);
+        globals.dirLight.intensity = params.dirLightIntensity;
+    }
 
-        if (globals.gunAmbientLight) {
-            const baseIntensity = Math.max(0, state.settings.gunBrightness - 1);
-            const nightColor = new THREE.Color(0x050510);
-            const dayColor = new THREE.Color(0xffffff);
-            const mix = Math.max(0.0, intensity);
-            globals.gunAmbientLight.color = nightColor.clone().lerp(dayColor, mix);
-            globals.gunAmbientLight.intensity = baseIntensity * Math.max(state.settings.disableRealisticGuns ? 0.06 : 0.12, mix * (state.settings.disableRealisticGuns ? 0.5 : 1.0));
-        }
+    if (globals.hemiLight) {
+        globals.hemiLight.color.copy(params.hemiSkyColor);
+        globals.hemiLight.groundColor.copy(params.hemiGroundColor);
+        globals.hemiLight.intensity = params.hemiIntensity;
+    }
 
-        // Fix for grass staying bright at night: Dim envMapIntensity for standard materials
-        globals.environmentMeshes.forEach(m => {
-            m.traverse((child: any) => {
-                if (child.isMesh && child.material instanceof THREE.MeshStandardMaterial) {
-                    child.material.envMapIntensity = Math.max(0.05, intensity);
-                }
-            });
-        });
+    if (globals.ambientLight) {
+        globals.ambientLight.color.copy(params.ambientColor);
+        globals.ambientLight.intensity = params.ambientIntensity;
+    }
 
-        // Buy station glowing blue and pulsing at night
-        const nightFactor = 1.0 - Math.max(0.0, intensity);
-        if (globals.stationLight) {
-            if (state.settings.disableRealisticGuns) {
-                globals.stationLight.intensity = 0;
-            } else {
-                const pulse = 1.0 + Math.sin(Date.now() * 0.005) * 0.25;
-                globals.stationLight.color.setHex(0x00aaff);
-                globals.stationLight.intensity = nightFactor * 8.0 * pulse;
+    if (globals.gunAmbientLight) {
+        globals.gunAmbientLight.color.copy(params.gunAmbientColor);
+        globals.gunAmbientLight.intensity = params.gunAmbientIntensity;
+    }
+
+    const applyWorldMaterialLight = (obj: THREE.Object3D) => {
+        obj.traverse((child: any) => {
+            if (!child.isMesh) return;
+            if (child.userData?.isContactShadowDisk && child.material) {
+                const orig = child.userData.originalShadowOpacity ?? 0.5;
+                child.material.opacity = perfMode ? orig : Math.min(orig, 0.14);
+                return;
             }
-        }
-        if (globals.stationMesh) {
-            globals.stationMesh.traverse((child: any) => {
-                if (child.isMesh && child.material && child.material.transparent) {
-                    const pulse = 0.5 + Math.sin(Date.now() * 0.005) * 0.25;
-                    child.material.opacity = pulse;
-                }
-            });
+            if (child.material instanceof THREE.MeshStandardMaterial) {
+                child.material.envMapIntensity = params.envMapIntensity;
+            }
+        });
+    };
+
+    globals.environmentMeshes.forEach(applyWorldMaterialLight);
+    if (globals.chunkWorld) globals.chunkWorld.applyLighting(params.envMapIntensity);
+    state.entities.zombies.forEach((z) => {
+        if (z?.mesh) applyWorldMaterialLight(z.mesh);
+    });
+
+    if (globals.stationLight) {
+        if (perfMode) {
+            globals.stationLight.intensity = 0;
+        } else {
+            const pulse = 1.0 + Math.sin(Date.now() * 0.005) * 0.25;
+            globals.stationLight.color.setHex(0x00aaff);
+            globals.stationLight.intensity = (0.25 + params.stationNightFactor * 0.75) * 8.0 * pulse;
         }
     }
-    
-    if (globals.skySphere && globals.skySphere.material instanceof THREE.MeshBasicMaterial) {
-        // Tint sky based on sun height
-        const skyNight = new THREE.Color(0x111122);
-        const skySunset = new THREE.Color(0xffaa55);
-        const skyDay = new THREE.Color(0xffffff);
-        
-        let skyCol = new THREE.Color();
-        if (sunHeight > 0.2) {
-            skyCol.copy(skyDay);
-        } else if (sunHeight > 0.0) {
-            skyCol.copy(skySunset).lerp(skyDay, sunHeight / 0.2);
-        } else if (sunHeight > -0.2) {
-            skyCol.copy(skyNight).lerp(skySunset, (sunHeight + 0.2) / 0.2);
-        } else {
-            skyCol.copy(skyNight);
+    if (globals.stationMesh) {
+        globals.stationMesh.traverse((child: any) => {
+            if (child.isMesh && child.material && child.material.transparent) {
+                const pulse = 0.5 + Math.sin(Date.now() * 0.005) * 0.25;
+                child.material.opacity = pulse;
+            }
+        });
+    }
+
+    if (globals.scene?.fog) {
+        globals.scene.fog.color.copy(celestial.fogColor);
+        if (globals.scene.fog instanceof THREE.FogExp2) {
+            globals.scene.fog.density = params.fogDensity;
         }
-        
-        globals.skySphere.material.color = skyCol;
-        if (globals.scene.fog) {
-            globals.scene.fog.color = skyCol;
-        }
+    }
+
+    if (globals.skySystem) {
+        globals.skySystem.update(celestial, globals.dayTimer, _camWorldPos);
+    }
+    if (globals.cloudSystem) {
+        globals.cloudSystem.update(celestial, globals.dayTimer, _camWorldPos);
     }
 }
 
@@ -226,9 +270,18 @@ export function updateEngine() {
         (state.player as any).lastHealTickTime = 0;
     }
 
-    // Day/Night Cycle (240 seconds full cycle, so 2 mins day and 2 mins night)
+    // Day/Night Cycle (180s total: 120s day, 60s night)
     globals.dayTimer += delta;
     updateEnvironmentLighting();
+
+    // Stream infinite voxel chunks around player
+    if (globals.chunkWorld) {
+        globals.chunkWorld.update(
+            globals.yawObj.position.x,
+            globals.yawObj.position.z,
+            state.settings.chunkRenderDistance
+        );
+    }
 
     // Real-time environmental sound rays scanning (surroundings & acoustics)
     const nowMs = Date.now();
@@ -237,32 +290,26 @@ export function updateEngine() {
         let sumDist = 0;
         let count = 0;
         const dirs = [
-            new THREE.Vector3(1, 0, 0),   // right
-            new THREE.Vector3(-1, 0, 0),  // left
-            new THREE.Vector3(0, 0, 1),   // forward
-            new THREE.Vector3(0, 0, -1),  // backward
-            new THREE.Vector3(0, 1, 0)    // ceiling
+            new THREE.Vector3(1, 0, 0),
+            new THREE.Vector3(-1, 0, 0),
+            new THREE.Vector3(0, 0, 1),
+            new THREE.Vector3(0, 0, -1),
+            new THREE.Vector3(0, 1, 0)
         ];
         const cameraPos = new THREE.Vector3();
         if (globals.camera) {
             globals.camera.getWorldPosition(cameraPos);
-            const tempRaycaster = new THREE.Raycaster();
-            const hittables = getHittableMeshes(true);
             for (const dir of dirs) {
-                tempRaycaster.set(cameraPos, dir);
-                const intersects = tempRaycaster.intersectObjects(hittables, true);
-                if (intersects.length > 0) {
-                    sumDist += intersects[0].distance;
-                    count++;
-                } else {
-                    sumDist += 50.0; // Open space fallback
-                    count++;
-                }
+                const wHit = globals.chunkWorld
+                    ? globals.chunkWorld.raycastWorld(cameraPos, dir, 50, globals.environmentMeshes)
+                    : null;
+                sumDist += wHit ? wHit.distance : 50.0;
+                count++;
             }
         }
         const avgDist = count > 0 ? (sumDist / count) : 30.0;
-        state.player.envEchoDelay = THREE.MathUtils.clamp(avgDist * 0.015, 0.08, 0.35); // 80ms to 350ms delay
-        state.player.envEchoDecay = THREE.MathUtils.clamp(avgDist * 0.02, 0.15, 0.6);   // feedback decay
+        state.player.envEchoDelay = THREE.MathUtils.clamp(avgDist * 0.015, 0.08, 0.35);
+        state.player.envEchoDecay = THREE.MathUtils.clamp(avgDist * 0.02, 0.15, 0.6);
     }
 
     const activeId = getActiveWeaponId();
@@ -273,13 +320,13 @@ export function updateEngine() {
     inputDir.x = Number(state.keys['d'] || 0) - Number(state.keys['a'] || 0);
     inputDir.normalize();
 
-    let isRunning = state.keys['shift'] && inputDir.lengthSq() > 0;
+    let isRunning = state.keys['shift'] && !state.keys['e'] && inputDir.lengthSq() > 0;
     
     if (!state.keys['c']) {
         state.player.slideLock = false; 
     }
 
-    if (state.keys['c'] && isRunning && !state.player.sliding && state.player.velocity.y === 0 && !state.player.slideLock) {
+    if (state.keys['c'] && isRunning && !state.player.sliding && state.player.grounded && Math.abs(state.player.velocity.y) < 0.25 && !state.player.slideLock) {
         state.player.sliding = true;
         state.player.slideTime = state.gameMode === 'survival' ? 0.75 : 3.0;
         state.player.slideDir = inputDir.clone();
@@ -318,7 +365,7 @@ export function updateEngine() {
         baseRun *= 2.00;
     }
 
-    let speedMultiplier = state.player.ads ? (baseWalk * 0.5) : (state.keys['shift'] ? baseRun : baseWalk);
+    let speedMultiplier = state.player.ads ? (baseWalk * 0.5) : ((state.keys['shift'] && !state.keys['e']) ? baseRun : baseWalk);
     const isCrouching = !!state.keys['c'] && !state.player.sliding;
     if (isCrouching && !state.player.ads) speedMultiplier = baseWalk * 0.6;
     
@@ -334,65 +381,10 @@ export function updateEngine() {
 
     state.player.direction.copy(inputDir);
 
-    const targetGroundHeight = state.player.sliding ? 1.0 : (isCrouching ? 1.3 : 2.0);
-    const isPlayerGrounded = globals.yawObj.position.y <= targetGroundHeight + 0.05;
-
-    if (isPlayerGrounded) {
-        if (state.player.direction.z !== 0 || state.player.direction.x !== 0) {
-            const dir = state.player.direction.clone(); 
-            dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), globals.yawObj.rotation.y);
-            state.player.velocity.x = THREE.MathUtils.lerp(state.player.velocity.x, dir.x * speedMultiplier, delta * 15);
-            state.player.velocity.z = THREE.MathUtils.lerp(state.player.velocity.z, dir.z * speedMultiplier, delta * 15);
-        } else { 
-            state.player.velocity.x = THREE.MathUtils.lerp(state.player.velocity.x, 0, delta * 15); 
-            state.player.velocity.z = THREE.MathUtils.lerp(state.player.velocity.z, 0, delta * 15); 
-        }
-    } else {
-        // Air physics: preserve existing high momentum, low air resistance, and allow moderate drift steering
-        if (state.player.direction.z !== 0 || state.player.direction.x !== 0) {
-            const dir = state.player.direction.clone(); 
-            dir.applyAxisAngle(new THREE.Vector3(0, 1, 0), globals.yawObj.rotation.y);
-            
-            const currentHorizSpeed = Math.sqrt(state.player.velocity.x * state.player.velocity.x + state.player.velocity.z * state.player.velocity.z);
-            const targetSpeed = Math.max(currentHorizSpeed, speedMultiplier);
-            const targetVelX = dir.x * targetSpeed;
-            const targetVelZ = dir.z * targetSpeed;
-            
-            state.player.velocity.x = THREE.MathUtils.lerp(state.player.velocity.x, targetVelX, delta * 3.0);
-            state.player.velocity.z = THREE.MathUtils.lerp(state.player.velocity.z, targetVelZ, delta * 3.0);
-        } else {
-            // Apply minimal horizontal air drag (approx 10% decay per second)
-            state.player.velocity.x *= Math.exp(-0.1 * delta);
-            state.player.velocity.z *= Math.exp(-0.1 * delta);
-        }
-    }
-
-    if (state.keys[' '] && isPlayerGrounded) {
-        if (state.player.sliding) {
-            state.player.sliding = false;
-            state.player.slideLock = true;
-        }
-        state.player.velocity.y = 15; 
-        playSound('jump');
-    }
-
-    state.player.velocity.y -= 40 * delta; 
-    globals.yawObj.position.x += state.player.velocity.x * delta; 
-    globals.yawObj.position.z += state.player.velocity.z * delta; 
-    globals.yawObj.position.y += state.player.velocity.y * delta;
-
-    if (globals.yawObj.position.y < targetGroundHeight) {
-        globals.yawObj.position.y = THREE.MathUtils.lerp(globals.yawObj.position.y, targetGroundHeight, delta * 15);
-        if (targetGroundHeight - globals.yawObj.position.y < 0.05) globals.yawObj.position.y = targetGroundHeight;
-        if (state.player.velocity.y < 0) state.player.velocity.y = 0;
-    }
-
-    if (state.gameMode === 'survival') {
-        globals.yawObj.position.x = Math.max(-99.5, Math.min(99.5, globals.yawObj.position.x));
-        globals.yawObj.position.z = Math.max(-99.5, Math.min(99.5, globals.yawObj.position.z));
-    }
+    updatePlayerPhysics(delta, !!isRunning, isCrouching, inputDir, speedMultiplier);
 
     globals.stationMesh.rotation.y += delta;
+    updateArmoryCompassDOM();
     const distToStation = globals.yawObj.position.distanceTo(globals.stationPos);
     const prompt = document.getElementById('interactionPrompt');
     if (distToStation < 5 && prompt) {
@@ -501,7 +493,7 @@ export function updateEngine() {
         if (state.survival.reloading) {
             if (now >= state.survival.reloadTimer) {
                 state.survival.reloading = false;
-                let needed = (wStats.mag || 15) - inv.mag; let take = Math.min(needed, inv.reserve);
+                let needed = (wStats.mag || 0) - inv.mag; let take = Math.min(needed, inv.reserve);
                 inv.mag += take; inv.reserve -= take; updateSurvivalHUD();
             }
         } else {
@@ -533,6 +525,12 @@ export function updateEngine() {
         }
     }
 
+    const isFiringAuto =
+        fireType === 'auto' &&
+        state.mouse &&
+        (state.gameMode !== 'survival' || (!state.survival.reloading && !!inv && inv.mag > 0));
+    updateAutoFireVolume(delta, isFiringAuto);
+
     if (canShoot) {
         const right = new THREE.Vector3(1, 0, 0).applyQuaternion(globals.camera.getWorldQuaternion(new THREE.Quaternion()));
         const up = new THREE.Vector3(0, 1, 0).applyQuaternion(globals.camera.getWorldQuaternion(new THREE.Quaternion()));
@@ -541,7 +539,7 @@ export function updateEngine() {
         if (wStats.special === 'shotgun_horizontal') {
             spreadAngles = []; 
             const maxSpread = state.player.ads ? 0.125 * 0.75 : 0.25 * 0.75;
-            const pelletCount = 162; // 135 * 1.2 = 162
+            const pelletCount = 45;
             for (let p = 0; p < pelletCount; p++) {
                 const angle = Math.random() * Math.PI * 2;
                 const r = Math.sqrt(Math.random()) * maxSpread;
@@ -810,142 +808,44 @@ export function updateEngine() {
 
             // 2. Aim from barrel towards the point focused by camera
             globals.raycaster.set(cameraPos, spreadDir);
-            const targetIntersects = globals.raycaster.intersectObjects(getHittableMeshes(true), true);
+            globals.raycaster.near = 0.01;
+            globals.raycaster.far = 200;
+            const aimWorldHit = globals.chunkWorld
+                ? globals.chunkWorld.raycastWorld(cameraPos, spreadDir, 200, globals.environmentMeshes)
+                : null;
+            const aimEntityHits = globals.raycaster.intersectObjects(getHittableMeshes(false), true);
             let targetDist = 100;
-            if (targetIntersects.length > 0) targetDist = targetIntersects[0].distance;
+            if (aimWorldHit && aimEntityHits.length > 0) {
+                targetDist = Math.min(aimWorldHit.distance, aimEntityHits[0].distance);
+            } else if (aimWorldHit) {
+                targetDist = aimWorldHit.distance;
+            } else if (aimEntityHits.length > 0) {
+                targetDist = aimEntityHits[0].distance;
+            }
             const targetPoint = cameraPos.clone().addScaledVector(spreadDir, targetDist);
             
-            // Parallax fix: If target is close, fire from camera center. If distant, converge from barrel.
             const effectiveBarrelPos = barrelPos.clone();
-            if (targetDist < 4) {
-                const factor = Math.max(0, (targetDist - 0.5) / 3.5); // 0.5m is min distance to start converging
-                effectiveBarrelPos.lerp(cameraPos, 1 - factor);
-            }
             const bDir = new THREE.Vector3().subVectors(targetPoint, effectiveBarrelPos).normalize();
+            const wiggleMultiplier = 0.8 + Math.random() * 0.4;
+            const bulletDamage = currentDamage * wiggleMultiplier;
 
             if (wStats.hitscan && wStats.cat !== 'sniper' && wStats.cat !== 'marksman') {
-                globals.raycaster.set(effectiveBarrelPos, bDir);
-                const intersections = globals.raycaster.intersectObjects(getHittableMeshes(true), true);
-                
-                let endPoint = barrelPos.clone().addScaledVector(bDir, 200); 
-                let hits: any[] = []; let hitSet = new Set();
-
-                for (let hit of intersections) {
-                    let obj: any = hit.object; 
-                    const isEnv = globals.environmentMeshes.some(m => m === obj || m === obj.parent || m === obj.parent?.parent);
-
-                    if (obj && obj.userData && obj.userData.isPlayer) {
-                        endPoint = hit.point;
-                        createParticles(hit.point, 0xff0000, 5); // Blood effect on player hit
-                        playSound('hit');
-                        if (isMultiplayer && obj.userData.playerId) {
-                            sendPlayerDamage(obj.userData.playerId, currentDamage, wStats.id);
-                        }
-                        break;
-                    }
-
-                    while(obj && !obj.userData.zombieData && obj.parent) obj = obj.parent;
-                    if (obj && obj.userData && obj.userData.zombieData) {
-                        const z = obj.userData.zombieData;
-                        if (!hitSet.has(z) && !z.isDead) { hitSet.add(z); hits.push({ zombie: z, point: hit.point }); }
-                    } else if (isEnv) {
-                        endPoint = hit.point;
-                        createParticles(hit.point, 0x888888, 3);
-                        break;
-                    }
-                }
-
-                let pierceCount = 0;
-                let actualPierce = wStats.pierce;
-                // @ts-ignore
-                if (state.gameMode === 'survival' && wStats.pierceChance > 0) {
-                    // @ts-ignore
-                    if (Math.random() * 100 <= wStats.pierceChance) actualPierce++;
-                }
-
-                for (let h of hits) {
-                    const z = h.zombie;
-                    let isHeadshot = false;
-                    if (z.type === 'purple' || z.type === 'tall' || (z.userData && z.height > 2)) {
-                        if (h.point.y > z.mesh.position.y + z.height/6) isHeadshot = true;
-                    }
-
-                    const finalDmg = isHeadshot ? currentDamage * 1.2 : currentDamage;
-                    
-                    let finalDmgToSend = finalDmg;
-                    if (wStats.id === 'kar98k') {
-                        const initDmg = isHeadshot ? 375 : 250;
-                        z.hp -= initDmg;
-                        finalDmgToSend = initDmg;
-                        if (!z.userData) z.userData = {};
-                        if (!z.userData.burns) z.userData.burns = [];
-                        const burnDmg = isHeadshot ? 125 : 72.5;
-                        z.userData.burns.push({ 
-                            ticksLeft: 5, 
-                            damagePerTick: burnDmg / 5, 
-                            lastTick: Date.now() 
-                        });
-                    } else {
-                        z.hp -= finalDmg;
-                    }
-
-                    // Dim eyes based on health
-                    const healthRatio = Math.max(0, z.hp / z.maxHp);
-                    if (z.eyeMaterials) {
-                        z.eyeMaterials.forEach((m: THREE.MeshStandardMaterial) => {
-                            m.emissiveIntensity = healthRatio * 2.0;
-                        });
-                    }
-                    updateZombieHealthHUD(z);
-                    
-                    createParticles(h.point, isHeadshot ? 0xff0000 : 0xffffff, isHeadshot ? 8 : 3);
-                    z.mesh.traverse((c: any) => { if(c.isMesh && c.material.emissive) c.material.emissive.setHex(0x555555); });
-                    setTimeout(() => { 
-                        if(z.mesh) {
-                            z.mesh.traverse((c: any) => { 
-                                if(c.isMesh && c.material && c.material.emissive) {
-                                    const isEye = z.eyeMaterials && z.eyeMaterials.includes(c.material);
-                                    c.material.emissive.setHex(isEye ? 0xff0000 : 0x000000);
-                                }
-                            });
-                        }
-                    }, 50);
-
-                    if (isMultiplayer) {
-                        sendZombieDamage(z.id, finalDmgToSend, isHeadshot, h.point);
-                    }
-                    if (z.hp <= 0) {
-                        z.isDead = true; playSound('die');
-                        createParticles(z.mesh.position, z.mesh.material ? z.mesh.material.color.getHex() : 0xbf00ff, 15);
-                        state.gameplay.lastZType = z.type; globals.scene.remove(z.mesh);
-                        
-                        const idx = state.entities.zombies.indexOf(z);
-                        if (idx > -1) state.entities.zombies.splice(idx, 1);
-                        
-                        if (state.gameMode === 'survival') {
-                            state.survival.money += z.userData.money; state.survival.zombiesKilledThisWave++;
-                            state.survival.zombiesKilledThisPhase++; state.survival.activeZombies--;
-                            updateSurvivalHUD(); createFloatingText(z.mesh.position, `+$${z.userData.money}`, 0x27ae60);
-                        } else {
-                            state.gameplay.kills++; 
-                            const hzCount = document.getElementById('hudZombieCount');
-                            if (hzCount) hzCount.innerText = state.gameplay.kills.toString();
-                            if (state.gameplay.spawns) spawnZombies(Math.random() < state.gameplay.prob ? 2 : 1);
-                        }
-                    } else {
-                        playSound('hit');
-                    }
-
-                    pierceCount++;
-                    if (pierceCount >= actualPierce) { endPoint = h.point; break; }
-                }
-                const tracerColor = getWeaponTracerColor(wStats.id, wStats.cat);
-                const trailStart = barrelPos.clone().addScaledVector(bDir, bulletAppearanceRadius);
-                createHitscanTrail(trailStart, endPoint, tracerColor, wStats.id === 'mosquito' ? 0.21 : 0.045, 0.315);
-                sendPlayerShoot(effectiveBarrelPos, bDir, wStats.id);
+                executeHitscanShot(
+                    effectiveBarrelPos,
+                    bDir,
+                    bulletDamage,
+                    wStats,
+                    wiggleMultiplier,
+                    getHittableMeshes(false),
+                    bulletAppearanceRadius,
+                    () => {
+                        if (state.gameplay.spawns) spawnZombies(Math.random() < state.gameplay.prob ? 2 : 1);
+                    },
+                    currentDamage
+                );
             } else {
-                const isSniper = wStats.cat === 'sniper' || wStats.cat === 'marksman';
                 const isPellet = wStats.id === 'krm262';
+                const pelletDamage = isPellet ? bulletDamage * (162 / 45) : bulletDamage;
                 const bProjSpeed = (wStats.cat === 'sniper') ? 340 : (wStats.cat === 'marksman' ? 260 : (wStats.speed || 120));
                 const tracerColor = getWeaponTracerColor(wStats.id, wStats.cat);
                 const bMesh = new THREE.Mesh(
@@ -963,6 +863,7 @@ export function updateEngine() {
                 );
                 bMesh.position.copy(barrelPos).addScaledVector(bDir, bulletAppearanceRadius);
                 bMesh.lookAt(bMesh.position.clone().add(bDir));
+                bMesh.visible = !state.settings.performanceMode;
                 globals.scene.add(bMesh);
                 
                 state.entities.bullets.push({ 
@@ -970,20 +871,31 @@ export function updateEngine() {
                     dir: bDir.clone(), 
                     velocity: bDir.clone().multiplyScalar(bProjSpeed),
                     speed: bProjSpeed, 
-                    damage: currentDamage, 
+                    damage: pelletDamage, 
+                    worldDamage: isPellet ? currentDamage * (162 / 45) : currentDamage,
                     pierce: wStats.pierce, 
                     hits: [], 
                     life: 4.0, 
                     weaponId: wStats.id,
                     isPellet: isPellet,
-                    tracerThickness: isPellet ? 0.025 : (isSniper ? 0.055 : 0.04),
-                    tracerColor: tracerColor
+                    tracerThickness: isPellet ? 0.025 : 0.04,
+                    tracerColor: tracerColor,
+                    worldPenUsed: 0,
+                    maxWorldPen: getWeaponMaxBlockPenetration(wStats),
+                    ignoredBlocks: new Set<string>(),
+                    ignoredPropIds: new Set<string>(),
+                    ignoredBarricades: new Set<any>()
                 });
-                sendPlayerShoot(effectiveBarrelPos, bDir, wStats.id);
+                if (!isPellet) {
+                    sendPlayerShoot(effectiveBarrelPos, bDir, wStats.id);
+                }
             }
         });
+        if (wStats.special === 'shotgun_horizontal') {
+            sendPlayerShoot(barrelPos, camDir, wStats.id);
+        }
     }
-    
+
     state.mouseJustPressed = false;
 
     const r = state.recoil;
@@ -1150,7 +1062,7 @@ export function updateEngine() {
 
     // Realistic procedural bobbing
     const normSpeed = Math.sqrt(state.player.velocity.x * state.player.velocity.x + state.player.velocity.z * state.player.velocity.z);
-    const isOnGround = globals.yawObj.position.y <= targetGroundHeight + 0.15;
+    const isOnGround = state.player.grounded;
 
     if (isOnGround && normSpeed > 0.1) {
         const bobCycleSpeed = (state.keys['shift'] ? 16 : 10) * (isFluencyException ? 1.0 : 1.20);
@@ -1180,13 +1092,21 @@ export function updateEngine() {
     const pBreathX = Math.cos(breathTime) * 0.003 * (state.player.ads ? 0.15 : 1.0);
     const pBreathY = Math.sin(breathTime * 2) * 0.002 * (state.player.ads ? 0.15 : 1.0);
 
-    // Sniper scoping breathing drift (blandness fix)
+    // Sniper scoping breathing drift (blandness fix - kicks in after 3s in ADS)
     const isSniperWeapon = (activeId === 'dlq33' || activeId === 'lw3_tundra' || activeId === 'kar98k');
-    if (isSniperWeapon && state.player.adsFactor > 0.3) {
+    if (state.player.ads && isSniperWeapon) {
+        adsHoldTime += delta;
+    } else {
+        adsHoldTime = 0;
+    }
+
+    if (isSniperWeapon && state.player.adsFactor > 0.3 && adsHoldTime >= 3.0) {
         sniperBreathTime += delta * 1.2;
+        const activeAdsTime = adsHoldTime - 3.0;
+        const swayRamp = Math.min(1.0, activeAdsTime / 1.0);
         // Float in figure-8 target pattern
-        const targetScopeSwayX = Math.sin(sniperBreathTime) * 0.006 * state.player.adsFactor;
-        const targetScopeSwayY = Math.cos(sniperBreathTime * 1.6) * 0.004 * state.player.adsFactor;
+        const targetScopeSwayX = Math.sin(sniperBreathTime) * 0.006 * state.player.adsFactor * swayRamp;
+        const targetScopeSwayY = Math.cos(sniperBreathTime * 1.6) * 0.004 * state.player.adsFactor * swayRamp;
 
         scopeSwayX = THREE.MathUtils.lerp(scopeSwayX, targetScopeSwayX, delta * 4);
         scopeSwayY = THREE.MathUtils.lerp(scopeSwayY, targetScopeSwayY, delta * 4);
@@ -1383,185 +1303,12 @@ export function updateEngine() {
         globals.viewmodel.rotation.z = THREE.MathUtils.lerp(globals.viewmodel.rotation.z, finalRotZ, delta * effectiveLerpSpeed);
     }
 
+    const frameHittables = state.entities.bullets.length > 0 ? getHittableMeshes(false) : [];
+    const bulletRaycaster = new THREE.Raycaster();
+
     for (let i = state.entities.bullets.length - 1; i >= 0; i--) {
         const b = state.entities.bullets[i];
-        b.life -= delta;
-        let destroyed = b.life <= 0;
-
-        if (!destroyed) {
-            // Apply ballistic bullet drop gravity
-            if (!b.velocity) {
-                b.velocity = b.dir.clone().multiplyScalar(b.speed || 150);
-            }
-            const gravity = b.isPellet ? 12.0 : (b.weaponId === 'dlq33' || b.weaponId === 'lw3_tundra' ? 8.0 : (b.weaponId === 'kar98k' || b.weaponId === 'sks' ? 9.0 : 10.0));
-            b.velocity.y -= gravity * delta;
-            b.speed = b.velocity.length();
-            b.dir.copy(b.velocity).normalize();
-
-            const p0 = b.mesh.position.clone();
-            const travelDist = b.speed * delta;
-            
-            // Continuous Collision Detection (CCD) raycasting
-            const bulletRaycaster = new THREE.Raycaster(p0, b.dir, 0, travelDist);
-            const intersections = bulletRaycaster.intersectObjects(getHittableMeshes(true), true);
-            
-            let finalTravelDistance = travelDist;
-
-            // Stop visual bullets on local player if they strike the local player body
-            if (b.isVisualOnly && globals.yawObj) {
-                const localHeadY = globals.yawObj.position.y;
-                const localBox = new THREE.Box3(
-                    new THREE.Vector3(globals.yawObj.position.x - 0.45, localHeadY - 1.85, globals.yawObj.position.z - 0.45),
-                    new THREE.Vector3(globals.yawObj.position.x + 0.45, localHeadY + 0.25, globals.yawObj.position.z + 0.45)
-                );
-                const localHitPt = new THREE.Vector3();
-                if (bulletRaycaster.ray.intersectBox(localBox, localHitPt)) {
-                    const hitDist = p0.distanceTo(localHitPt);
-                    if (hitDist <= travelDist) {
-                        destroyed = true;
-                        finalTravelDistance = hitDist;
-                        createParticles(localHitPt, 0xff0000, 6);
-                        playSound('hit');
-                    }
-                }
-            }
-            
-            for (const hit of intersections) {
-                if (destroyed) break;
-                
-                let obj: any = hit.object;
-                const isEnv = globals.environmentMeshes.some(m => m === obj || m === obj.parent || m === obj.parent?.parent);
-                
-                // 1. Process environment & barricade collision
-                if (isEnv) {
-                    destroyed = true;
-                    finalTravelDistance = hit.distance;
-                    createParticles(hit.point, 0x888888, 2);
-                    break;
-                }
-
-                // Check if hit a stone barricade
-                const hitBarricade = activeStoneBarricades.find(b => b.meshes.includes(obj) || b.meshes.includes(obj.parent));
-                if (hitBarricade) {
-                    destroyed = true;
-                    finalTravelDistance = hit.distance;
-                    createParticles(hit.point, 0x777777, 4);
-                    hitBarricade.hp -= b.damage;
-                    playSound('hit');
-                    break;
-                }
-                
-                // 2. Process other players collision (resolving root player model)
-                let playerTarget: any = obj;
-                while (playerTarget && (!playerTarget.userData || !playerTarget.userData.isPlayer) && playerTarget.parent) {
-                    playerTarget = playerTarget.parent;
-                }
-                if (playerTarget && playerTarget.userData && playerTarget.userData.isPlayer) {
-                    destroyed = true;
-                    finalTravelDistance = hit.distance;
-                    createParticles(hit.point, 0xff0000, 5); // Blood splash
-                    playSound('hit');
-                    if (playerTarget.userData.playerModel?.triggerHitFlash) {
-                        playerTarget.userData.playerModel.triggerHitFlash();
-                    }
-                    if (isMultiplayer && !b.isVisualOnly && playerTarget.userData.playerId) {
-                        sendPlayerDamage(playerTarget.userData.playerId, b.damage, b.weaponId, hit.point);
-                    }
-                    break;
-                }
-                
-                // 3. Process zombies collision
-                while (obj && !obj.userData.zombieData && obj.parent) obj = obj.parent;
-                if (obj && obj.userData && obj.userData.zombieData) {
-                    const z = obj.userData.zombieData;
-                    if (!b.hits.includes(z) && !z.isDead) {
-                        b.hits.push(z);
-                        
-                        let isHeadshot = (z.type === 'purple' || z.type === 'tall' || (z.userData && z.height > 2)) && hit.point.y > z.mesh.position.y + z.height/6;
-                        const finalDmg = isHeadshot ? b.damage * 1.2 : b.damage;
-                        let finalDmgToSend = finalDmg;
-                        
-                        if (!b.isVisualOnly) {
-                            if (b.weaponId === 'kar98k') {
-                                const initDmg = isHeadshot ? 375 : 250;
-                                z.hp -= initDmg;
-                                finalDmgToSend = initDmg;
-                                if (!z.userData) z.userData = {};
-                                if (!z.userData.burns) z.userData.burns = [];
-                                const burnDmg = isHeadshot ? 125 : 72.5;
-                                z.userData.burns.push({ 
-                                    ticksLeft: 5, 
-                                    damagePerTick: burnDmg / 5, 
-                                    lastTick: Date.now() 
-                                });
-                            } else {
-                                z.hp -= finalDmg;
-                            }
-
-                            // Dim eyes based on health
-                            const healthRatio = Math.max(0, z.hp / z.maxHp);
-                            if (z.eyeMaterials) {
-                                z.eyeMaterials.forEach((m: THREE.MeshStandardMaterial) => {
-                                    m.emissiveIntensity = healthRatio * 2.0;
-                                });
-                            }
-                            updateZombieHealthHUD(z);
-                        }
-
-                        createParticles(hit.point, isHeadshot ? 0xff0000 : 0xffffff, isHeadshot ? 8 : 3);
-                        
-                        if (!b.isVisualOnly) {
-                            z.mesh.traverse((c: any) => { if (c.isMesh && c.material.emissive) c.material.emissive.setHex(0x555555); });
-                            setTimeout(() => { 
-                                if (z.mesh) {
-                                    z.mesh.traverse((c: any) => { 
-                                        if (c.isMesh && c.material && c.material.emissive) {
-                                            const isEye = z.eyeMaterials && z.eyeMaterials.includes(c.material);
-                                            c.material.emissive.setHex(isEye ? 0xff0000 : 0x000000);
-                                        }
-                                    });
-                                }
-                            }, 50);
-
-                            if (isMultiplayer) {
-                                sendZombieDamage(z.id, finalDmgToSend, isHeadshot, hit.point);
-                            }
-                            if (z.hp <= 0) {
-                                killZombie(z, true);
-                            } else {
-                                playSound('hit');
-                            }
-                        } else {
-                            playSound('hit');
-                        }
-
-                        if (b.hits.length >= b.pierce) {
-                            destroyed = true;
-                            finalTravelDistance = hit.distance;
-                            break;
-                        }
-                    }
-                }
-            }
-            
-            // Advance the bullet mesh and draw glowing tracer segment
-            const p1 = p0.clone().addScaledVector(b.dir, finalTravelDistance);
-            b.mesh.position.copy(p1);
-            b.mesh.lookAt(p1.clone().add(b.dir));
-
-            // Create persistent glowing yellow tracer streak (30% shorter for all tracers, compact for shotgun pellets)
-            const segStart = b.isPellet ? p1.clone().addScaledVector(b.dir, -finalTravelDistance * 0.16) : p1.clone().addScaledVector(b.dir, -finalTravelDistance * 0.49);
-            const tracerLife = b.isPellet ? 0.075 : 0.22;
-            createBulletTracerSegment(segStart, p1, b.tracerColor || 0xffea33, b.tracerThickness || (b.isPellet ? 0.025 : 0.04), tracerLife);
-            
-            // Floor collision fallback
-            if (!destroyed && b.mesh.position.y <= 0.05) {
-                destroyed = true;
-                createParticles(b.mesh.position, 0x888888, 2);
-            }
-        }
-
-        if (destroyed) {
+        if (stepBallisticBullet(b, delta, frameHittables, bulletRaycaster)) {
             globals.scene.remove(b.mesh);
             state.entities.bullets.splice(i, 1);
         }
@@ -1653,10 +1400,13 @@ export function updateEngine() {
 
         // Subterranean rising spawn interpolation
         if (z.spawnProgress !== undefined && z.spawnProgress < 1.0) {
+            const baseTargetY = z.targetY !== undefined
+                ? z.targetY
+                : (globals.chunkWorld ? globals.chunkWorld.getTopYAt(z.mesh.position.x, z.mesh.position.z) : 0);
             z.spawnProgress += delta * 1.6;
-            z.mesh.position.y = -1.6 * (1.0 - Math.min(1.0, z.spawnProgress));
+            z.mesh.position.y = baseTargetY - 1.6 * (1.0 - Math.min(1.0, z.spawnProgress));
             if (Math.random() < 0.2) {
-                createParticles(new THREE.Vector3(z.mesh.position.x, 0.05, z.mesh.position.z), 0x3d2817, 1);
+                createParticles(new THREE.Vector3(z.mesh.position.x, baseTargetY + 0.05, z.mesh.position.z), 0x3d2817, 1);
             }
             animateZombiePivots(z, delta, false);
             if (z.spawnProgress < 1.0) {
@@ -1744,7 +1494,10 @@ export function updateEngine() {
         }
 
         // Target and distance calculation
-        const targetDir = new THREE.Vector3().subVectors(globals.yawObj.position, z.mesh.position);
+        const playerCenter = getPlayerCenterPos();
+        const playerFeetY = getPlayerFeetY();
+        const targetDir = new THREE.Vector3().subVectors(playerCenter, z.mesh.position);
+        const distToPlayer3D = targetDir.length();
         targetDir.y = 0; 
         const distToPlayer = targetDir.length();
         targetDir.normalize();
@@ -1773,7 +1526,7 @@ export function updateEngine() {
         }
 
         if (isMultiplayer) {
-            if (distToPlayer < (z.radius || 0.6) + 1.5) {
+            if (canZombieMeleeHitPlayer(z, 1.5)) {
                 if (!(z as any).interactionStartTime) (z as any).interactionStartTime = Date.now();
                 const interactionMet = Date.now() - (z as any).interactionStartTime >= 300;
                 
@@ -1805,6 +1558,8 @@ export function updateEngine() {
 
         let canMove = !isMultiplayer;
         let isMoving = z.isMoving !== undefined ? z.isMoving : false;
+        let desiredMoveDir: THREE.Vector3 | null = null;
+        let desiredMoveSpeed = 0;
         const isFrenzied = z.userData?.frenzyUntil && Date.now() < z.userData.frenzyUntil;
         const currentSpeed = (z.speed || 3.5) * (isFrenzied ? 1.45 : 1.0);
 
@@ -1813,28 +1568,23 @@ export function updateEngine() {
 
             const arch = z.archetype || (z.userData.isRanged ? 'archer' : 'walker');
 
-            // --- 1. BONE ARCHER AI (Sniper / Kiter) ---
             if (arch === 'archer' || z.userData.isRanged) {
                 const idealDistMin = 13;
                 const idealDistMax = 22;
 
-                // Aiming & Shooting Routine
                 const timeSinceLastShot = Date.now() - (z.userData.lastRangedShotTime || 0);
-                if (timeSinceLastShot >= 2400 && distToPlayer <= 35) {
+                if (timeSinceLastShot >= 2400 && distToPlayer3D <= 36) {
                     if (!z.userData.aimStartTime) {
                         z.userData.aimStartTime = Date.now();
                         z.userData.isAiming = true;
                     }
-
-                    // Face player directly during aim
                     z.mesh.lookAt(globals.yawObj.position.x, z.mesh.position.y, globals.yawObj.position.z);
 
                     if (Date.now() - z.userData.aimStartTime >= 650) {
-                        // Release arrow
                         const shootOrigin = z.mesh.position.clone();
                         shootOrigin.y += (z.height ? z.height * 0.6 : 1.3);
                         const isAcid = (z.type && z.type.includes('Three')) || Math.random() < 0.25;
-                        spawnZombieProjectile(shootOrigin, globals.yawObj.position, 20, isAcid);
+                        spawnZombieProjectile(shootOrigin, playerCenter, 20, isAcid);
                         z.userData.lastRangedShotTime = Date.now();
                         z.userData.aimStartTime = 0;
                         z.userData.isAiming = false;
@@ -1843,49 +1593,44 @@ export function updateEngine() {
                     z.userData.isAiming = false;
                 }
 
-                // Tactical Kiting & Spacing
                 if (canMove && !z.userData.isAiming) {
                     const moveDir = targetDir.clone();
                     if (distToPlayer < idealDistMin) {
-                        // Backpedal and strafe away from player
                         moveDir.negate();
                         const strafe = new THREE.Vector3(-moveDir.z, 0, moveDir.x).multiplyScalar(Math.sin(z.animTime || 0) * 0.4);
                         moveDir.add(strafe).normalize();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * 1.15 * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed * 1.15;
                         isMoving = true;
                     } else if (distToPlayer > idealDistMax) {
-                        // Advance to shooting range
                         moveDir.add(sepForce).normalize();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed;
                         isMoving = true;
                     } else {
-                        // Lateral circling in sweet spot
                         const strafe = new THREE.Vector3(-moveDir.z, 0, moveDir.x).multiplyScalar(Math.sin((z.animTime || 0) * 0.8) > 0 ? 1 : -1);
                         strafe.normalize();
-                        z.mesh.position.addScaledVector(strafe, currentSpeed * 0.65 * delta);
+                        desiredMoveDir = strafe;
+                        desiredMoveSpeed = currentSpeed * 0.65;
                         isMoving = true;
                     }
                 }
-            }
-            // --- 2. FIRE DEMON AI (Ranged Molten Artillery) ---
-            else if (arch === 'firedemon') {
+            } else if (arch === 'firedemon') {
                 const idealDistMin = 11;
                 const idealDistMax = 20;
 
-                // Fireball Barrage Routine
                 const timeSinceFireball = Date.now() - (z.userData.lastFireballTime || 0);
-                if (timeSinceFireball >= 3000 && distToPlayer <= 32) {
+                if (timeSinceFireball >= 3000 && distToPlayer3D <= 34) {
                     if (!z.userData.castStartTime) {
                         z.userData.castStartTime = Date.now();
                         z.userData.isCasting = true;
                     }
-
                     z.mesh.lookAt(globals.yawObj.position.x, z.mesh.position.y, globals.yawObj.position.z);
 
                     if (Date.now() - z.userData.castStartTime >= 550) {
                         const launchPos = z.mesh.position.clone();
                         launchPos.y += 2.0;
-                        spawnFireball(launchPos, globals.yawObj.position, 28);
+                        spawnFireball(launchPos, playerCenter, 28);
                         z.userData.lastFireballTime = Date.now();
                         z.userData.castStartTime = 0;
                         z.userData.isCasting = false;
@@ -1894,37 +1639,30 @@ export function updateEngine() {
                     z.userData.isCasting = false;
                 }
 
-                // Artillery Spacing
                 if (canMove && !z.userData.isCasting) {
                     const moveDir = targetDir.clone();
                     if (distToPlayer < idealDistMin) {
                         moveDir.negate();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * 0.95 * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed * 0.95;
                         isMoving = true;
                     } else if (distToPlayer > idealDistMax) {
                         moveDir.add(sepForce).normalize();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed;
                         isMoving = true;
                     }
                 }
-            }
-            // --- 3. FLYING PHANTOM AI (Aerial Specter) ---
-            else if (arch === 'phantom') {
-                // Maintain hovering altitude
-                const targetAltitude = 3.8 + Math.sin((z.animTime || 0) * 1.6) * 0.45;
-                z.mesh.position.y = THREE.MathUtils.lerp(z.mesh.position.y, targetAltitude, delta * 4.0);
-
+            } else if (arch === 'phantom') {
                 const idealDistMin = 12;
                 const idealDistMax = 22;
 
-                // Spectral Homing Orb Attack
                 const timeSinceOrb = Date.now() - (z.userData.lastOrbTime || 0);
-                if (timeSinceOrb >= 2800 && distToPlayer <= 35) {
+                if (timeSinceOrb >= 2800 && distToPlayer3D <= 36) {
                     if (!z.userData.castStartTime) {
                         z.userData.castStartTime = Date.now();
                         z.userData.isCastingOrb = true;
                     }
-
                     z.mesh.lookAt(globals.yawObj.position.x, z.mesh.position.y, globals.yawObj.position.z);
 
                     if (Date.now() - z.userData.castStartTime >= 450) {
@@ -1939,49 +1677,46 @@ export function updateEngine() {
                     z.userData.isCastingOrb = false;
                 }
 
-                // Aerial gliding spacing
                 if (canMove && !z.userData.isCastingOrb) {
                     const moveDir = targetDir.clone();
                     if (distToPlayer < idealDistMin) {
                         moveDir.negate();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * 1.05 * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed * 1.05;
                         isMoving = true;
                     } else if (distToPlayer > idealDistMax) {
                         moveDir.add(sepForce).normalize();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed;
                         isMoving = true;
                     } else {
                         const strafe = new THREE.Vector3(-moveDir.z, 0, moveDir.x).multiplyScalar(Math.cos(z.animTime || 0) * 0.7);
-                        z.mesh.position.addScaledVector(strafe, currentSpeed * 0.7 * delta);
+                        desiredMoveDir = strafe;
+                        desiredMoveSpeed = currentSpeed * 0.7;
                         isMoving = true;
                     }
                 }
-            }
-            // --- 4. ORC SHAMAN AI (Earth Conjurer & Battle Shaman) ---
-            else if (arch === 'orc') {
+            } else if (arch === 'orc') {
                 const idealDistMin = 7;
                 const idealDistMax = 18;
 
-                // Ability A: Stone Barricade Wall Summon
                 const timeSinceWall = Date.now() - (z.userData.lastWallTime || 0);
-                if (timeSinceWall >= 7500 && distToPlayer >= 8.0 && distToPlayer <= 25.0) {
-                    triggerOrcStoneWall(z, globals.yawObj.position);
+                if (timeSinceWall >= 7500 && distToPlayer3D >= 8.0 && distToPlayer3D <= 25.0) {
+                    triggerOrcStoneWall(z, playerCenter);
                 }
 
-                // Ability B: Earthen Rock Throw
                 const timeSinceRock = Date.now() - (z.userData.lastRangedShotTime || 0);
-                if (timeSinceRock >= 3400 && distToPlayer >= 6.0 && distToPlayer <= 26.0 && !z.userData.isCastingWall) {
+                if (timeSinceRock >= 3400 && distToPlayer3D >= 6.0 && distToPlayer3D <= 26.0 && !z.userData.isCastingWall) {
                     if (!z.userData.aimStartTime) {
                         z.userData.aimStartTime = Date.now();
                         z.userData.isAiming = true;
                     }
-
                     z.mesh.lookAt(globals.yawObj.position.x, z.mesh.position.y, globals.yawObj.position.z);
 
                     if (Date.now() - z.userData.aimStartTime >= 500) {
                         const launchPos = z.mesh.position.clone();
                         launchPos.y += 1.8;
-                        spawnZombieProjectile(launchPos, globals.yawObj.position, 24, false);
+                        spawnZombieProjectile(launchPos, playerCenter, 24, false);
                         z.userData.lastRangedShotTime = Date.now();
                         z.userData.aimStartTime = 0;
                         z.userData.isAiming = false;
@@ -1990,88 +1725,79 @@ export function updateEngine() {
                     z.userData.isAiming = false;
                 }
 
-                // Movement
                 if (canMove && !z.userData.isCastingWall && !z.userData.isAiming) {
                     const moveDir = targetDir.clone();
                     if (distToPlayer < idealDistMin && distToPlayer > 3.0) {
                         moveDir.negate();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * 0.85 * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed * 0.85;
                         isMoving = true;
                     } else if (distToPlayer > idealDistMax) {
                         moveDir.add(sepForce).normalize();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed;
                         isMoving = true;
                     } else if (distToPlayer <= 3.0) {
-                        // Close in for heavy totem staff melee
                         moveDir.add(sepForce).normalize();
-                        z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                        desiredMoveDir = moveDir;
+                        desiredMoveSpeed = currentSpeed;
                         isMoving = true;
                     }
                 }
-            }
-            // --- 5. ARMORED BRUTE AI (Juggernaut & Boulder Hurler) ---
-            else if (arch === 'brute' || z.userData.isBrute) {
-                // Ability A: Close-range Earth Slam
-                if (distToPlayer < 4.5 && Date.now() > (z.userData.slamCooldown || 0)) {
+            } else if (arch === 'brute' || z.userData.isBrute) {
+                if (
+                    distToPlayer3D < 5.0 &&
+                    Math.abs(playerFeetY - z.mesh.position.y) < 2.8 &&
+                    Date.now() > (z.userData.slamCooldown || 0)
+                ) {
                     triggerBruteSlam(z);
-                }
-                // Ability B: Long-range Giant Boulder Toss
-                else if (distToPlayer >= 6.5 && distToPlayer <= 32.0 && Date.now() - (z.userData.lastBoulderTime || 0) > 4200) {
-                    triggerBruteBoulderToss(z, globals.yawObj.position);
+                } else if (distToPlayer3D >= 6.5 && distToPlayer3D <= 32.0 && Date.now() - (z.userData.lastBoulderTime || 0) > 4200) {
+                    triggerBruteBoulderToss(z, playerCenter);
                 }
 
                 if (canMove && !z.userData.isThrowing && !z.userData.isSlamming && distToPlayer > (z.radius || 0.8) + 0.6) {
-                    const moveDir = targetDir.clone().add(sepForce).normalize();
-                    z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                    desiredMoveDir = targetDir.clone().add(sepForce).normalize();
+                    desiredMoveSpeed = currentSpeed;
                     isMoving = true;
                 }
-            }
-            // --- 6. SCREAMER AI ---
-            else if (arch === 'screamer' || z.userData.isScreamer) {
+            } else if (arch === 'screamer' || z.userData.isScreamer) {
                 const timeSinceScream = Date.now() - (z.userData.lastScreamTime || 0);
-                if (timeSinceScream > 7500 && distToPlayer < 24) {
+                if (timeSinceScream > 7500 && distToPlayer3D < 24) {
                     triggerScreamerHowl(z);
                 }
 
                 if (canMove && !z.userData.isScreaming && distToPlayer > (z.radius || 0.6) + 0.8) {
-                    const moveDir = targetDir.clone().add(sepForce).normalize();
-                    z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                    desiredMoveDir = targetDir.clone().add(sepForce).normalize();
+                    desiredMoveSpeed = currentSpeed;
                     isMoving = true;
                 }
-            }
-            // --- 7. BLOATER AI ---
-            else if (arch === 'bloater' || z.userData.isBloater) {
-                if (distToPlayer < 2.4) {
+            } else if (arch === 'bloater' || z.userData.isBloater) {
+                if (canZombieMeleeHitPlayer(z, 1.8, 0.75)) {
                     killZombie(z, false);
                     continue;
                 }
                 if (canMove) {
-                    const moveDir = targetDir.clone().add(sepForce).normalize();
-                    z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                    desiredMoveDir = targetDir.clone().add(sepForce).normalize();
+                    desiredMoveSpeed = currentSpeed;
                     isMoving = true;
                 }
-            }
-            // --- 8. SLIME & MINI-SLIME AI ---
-            else if (arch === 'slime' || arch === 'minislime') {
+            } else if (arch === 'slime' || arch === 'minislime') {
                 if (canMove && distToPlayer > (z.radius || 0.5) + 0.4) {
-                    const moveDir = targetDir.clone().add(sepForce).normalize();
-                    z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                    desiredMoveDir = targetDir.clone().add(sepForce).normalize();
+                    desiredMoveSpeed = currentSpeed;
                     isMoving = true;
                 }
-            }
-            // --- 9. STANDARD / RUNNER / LEAPER AI ---
-            else {
+            } else {
                 const minPlayerDist = z.userData.blitz ? -1 : ((z.radius || 0.6) + 0.8);
                 if (distToPlayer > minPlayerDist && canMove) {
-                    const moveDir = targetDir.clone().add(sepForce).normalize();
-                    z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                    desiredMoveDir = targetDir.clone().add(sepForce).normalize();
+                    desiredMoveSpeed = currentSpeed;
                     isMoving = true;
                 }
             }
 
-            // Standard Melee Attack Check (only for non-ranged or when in melee range)
             const canMelee = arch !== 'archer' && arch !== 'firedemon' && arch !== 'phantom';
-            if (canMelee && distToPlayer < (z.radius || 0.6) + 1.5 && canMove) {
+            if (canMelee && canZombieMeleeHitPlayer(z, 1.5) && canMove) {
                 if (!z.userData.interactionStartTime) z.userData.interactionStartTime = Date.now();
                 const interactionMet = Date.now() - z.userData.interactionStartTime >= 250;
 
@@ -2102,8 +1828,7 @@ export function updateEngine() {
                 z.userData.interactionStartTime = null;
             }
         } else {
-            // Non-survival singleplayer zombie attack (e.g. Tester mode)
-            if (distToPlayer < (z.radius || 0.6) + 1.5) {
+            if (canZombieMeleeHitPlayer(z, 1.5)) {
                 if (!(z as any).interactionStartTime) (z as any).interactionStartTime = Date.now();
                 const interactionMet = Date.now() - (z as any).interactionStartTime >= 300;
 
@@ -2134,16 +1859,21 @@ export function updateEngine() {
             }
 
             if (distToPlayer > (z.radius || 0.6) + 0.8 && canMove) {
-                const moveDir = targetDir.clone().add(sepForce).normalize();
-                z.mesh.position.addScaledVector(moveDir, currentSpeed * delta);
+                desiredMoveDir = targetDir.clone().add(sepForce).normalize();
+                desiredMoveSpeed = currentSpeed;
                 isMoving = true;
             }
         }
 
-        // Clamp inside survival boundary
-        if (state.gameMode === 'survival') {
-            z.mesh.position.x = Math.max(-98, Math.min(98, z.mesh.position.x));
-            z.mesh.position.z = Math.max(-98, Math.min(98, z.mesh.position.z));
+        if (!isMultiplayer) {
+            updateZombieMovementAndPhysics(z, desiredMoveDir, desiredMoveSpeed, delta);
+            updateZombieOutOfRenderTeleport(
+                z,
+                globals.yawObj.position.x,
+                globals.yawObj.position.z,
+                state.settings.chunkRenderDistance,
+                delta
+            );
         }
 
         z.mesh.lookAt(globals.yawObj.position.x, z.mesh.position.y, globals.yawObj.position.z);
@@ -2152,7 +1882,7 @@ export function updateEngine() {
 
     for (let i = state.entities.particles.length - 1; i >= 0; i--) {
         const p = state.entities.particles[i]; p.mesh.position.addScaledVector(p.velocity, delta); p.velocity.y -= 20 * delta; p.life -= delta * 2; p.mesh.material.opacity = p.life;
-        if (p.life <= 0 || p.mesh.position.y < 0) { globals.scene.remove(p.mesh); state.entities.particles.splice(i, 1); }
+        if (p.life <= 0 || p.mesh.position.y < BEDROCK_Y) { globals.scene.remove(p.mesh); state.entities.particles.splice(i, 1); }
     }
 
     for (let i = state.entities.floatingTexts.length - 1; i >= 0; i--) {
@@ -2207,155 +1937,130 @@ export function updateEngine() {
     }
 }
 
-function createSkyGroundReflectionTexture(): THREE.CanvasTexture {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d')!;
-    
-    // Create sky-to-ground vertical gradient (equirectangular projection)
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    
-    // Beautiful sky blue to grass transition
-    grad.addColorStop(0.0, '#0c2540');   // Deep space/high sky zenith
-    grad.addColorStop(0.3, '#3a7bd5');   // Medium blue sky
-    grad.addColorStop(0.46, '#a8c0ff');  // Horizon sky haze (bright sky dome reflection)
-    grad.addColorStop(0.49, '#ffffff');  // Bright horizon line
-    grad.addColorStop(0.51, '#1e3810');  // Under horizon grass line
-    grad.addColorStop(0.65, '#2e6f40');  // Grass field reflection
-    grad.addColorStop(1.0, '#091c0a');   // Soft ground shadow/earth
-    
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
-    
-    // Add realistic ambient outdoor clouds for texture variety in metallic reflections
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-    ctx.beginPath();
-    ctx.arc(120, 75, 30, 0, Math.PI * 2);
-    ctx.arc(160, 65, 45, 0, Math.PI * 2);
-    ctx.arc(200, 75, 25, 0, Math.PI * 2);
-    ctx.fill();
-    
-    ctx.beginPath();
-    ctx.arc(360, 50, 25, 0, Math.PI * 2);
-    ctx.arc(400, 45, 35, 0, Math.PI * 2);
-    ctx.fill();
-    
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-}
-
 export function setupEngine(canvas: HTMLCanvasElement) {
     globals.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     globals.renderer.setSize(window.innerWidth, window.innerHeight);
-    globals.renderer.setPixelRatio(state.settings.disableRealisticGuns ? 1.0 : window.devicePixelRatio);
+    globals.renderer.setPixelRatio(state.settings.disableRealisticGuns ? 1.0 : Math.min(window.devicePixelRatio, 2));
     globals.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     globals.renderer.toneMappingExposure = 1.0;
 
     globals.scene = new THREE.Scene();
-    globals.scene.fog = new THREE.FogExp2(0x111122, 0.0025);
+    globals.scene.fog = new THREE.FogExp2(0x9ac6eb, 0.0017);
 
-    globals.camera = new THREE.PerspectiveCamera(95, window.innerWidth / window.innerHeight, 0.1, 1000);
+    globals.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1600);
     globals.cameraRecoilObj = new THREE.Object3D();
     globals.cameraRecoilObj.add(globals.camera);
 
     globals.pitchObj = new THREE.Object3D();
     globals.yawObj = new THREE.Object3D();
-    globals.yawObj.position.y = 2; 
+    globals.yawObj.position.y = 2;
     globals.yawObj.add(globals.pitchObj);
     globals.pitchObj.add(globals.cameraRecoilObj);
     globals.scene.add(globals.yawObj);
 
     globals.viewmodel = new THREE.Group();
-    globals.viewmodel.position.set(0.3, -0.25, -0.5); 
+    globals.viewmodel.position.set(0.3, -0.25, -0.5);
     globals.pitchObj.add(globals.viewmodel);
 
-    globals.ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
-    globals.ambientLight.layers.enableAll();
-    globals.scene.add(globals.ambientLight);
+    const lightSetup = configureRendererAndShadowLights(globals.renderer, globals.scene);
+    globals.shadowMapSize = lightSetup.shadowMapSize;
+    globals.dirLight = lightSetup.dirLight;
+    globals.hemiLight = lightSetup.hemiLight;
+    globals.ambientLight = lightSetup.ambientLight;
 
     globals.gunAmbientLight = new THREE.AmbientLight(0xffffff, Math.max(0, state.settings.gunBrightness - 1));
     globals.gunAmbientLight.layers.set(1);
     globals.scene.add(globals.gunAmbientLight);
 
-    globals.dirLight = new THREE.DirectionalLight(0xffddaa, 1.2);
-    globals.dirLight.position.set(200, 300, 200);
-    globals.dirLight.castShadow = true;
-    globals.dirLight.layers.enableAll();
-    globals.scene.add(globals.dirLight);
+    // Procedural Atmospheric Sky, Sun & Moon, and Horizontal Volumetric Cloud Deck
+    globals.skySystem = createSkySystem(globals.scene);
+    globals.skySphere = globals.skySystem.skyDome;
+    globals.cloudSystem = createCloudSystem(globals.scene, 92);
 
-    const textureLoader = new THREE.TextureLoader();
-    textureLoader.setCrossOrigin('anonymous');
-    
-    // Massive Skydome
-    const skyGeo = new THREE.SphereGeometry(400, 64, 64);
-    const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false });
-    // Use an Unsplash photo with generous CORS for the sky
-    textureLoader.load('https://images.unsplash.com/photo-1513002749550-c59d786b8e6c?q=80&w=2500&auto=format&fit=crop', (tex) => {
-        tex.wrapS = THREE.MirroredRepeatWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.repeat.set(2, 1);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        skyMat.map = tex;
-        skyMat.needsUpdate = true;
+    // Procedural Sky-Ground Environment Map for realistic metallic reflections
+    const skyEnvTex = createProceduralSkyEnvMap(globals.renderer);
+    globals.scene.environment = skyEnvTex;
+    globals.envMapTexture = skyEnvTex;
+
+    // Armory / Buy Station kiosk at globals.stationPos
+    const stationGroup = new THREE.Group();
+    const stX = globals.stationPos.x;
+    const stZ = globals.stationPos.z;
+    const stMat = new THREE.MeshStandardMaterial({ color: 0x26323d, roughness: 0.65, metalness: 0.4 });
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.35, 3.2), stMat);
+    plinth.position.set(stX, 0.175, stZ);
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    stationGroup.add(plinth);
+
+    const topCap = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.2, 3.0), stMat);
+    topCap.position.set(stX, 2.55, stZ);
+    topCap.castShadow = true;
+    topCap.receiveShadow = true;
+    stationGroup.add(topCap);
+
+    const pillarGeo = new THREE.BoxGeometry(0.18, 2.25, 0.18);
+    const pillarOffsets = [-1.25, 1.25];
+    for (const ox of pillarOffsets) {
+        for (const oz of pillarOffsets) {
+            const pillar = new THREE.Mesh(pillarGeo, stMat);
+            pillar.position.set(stX + ox, 1.35, stZ + oz);
+            pillar.castShadow = true;
+            pillar.receiveShadow = true;
+            stationGroup.add(pillar);
+        }
+    }
+    globals.scene.add(stationGroup);
+
+    const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x00ccff,
+        emissive: 0x0088ff,
+        emissiveIntensity: 1.5,
+        metalness: 0.35,
+        roughness: 0.2
     });
-    globals.skySphere = new THREE.Mesh(skyGeo, skyMat);
-    globals.scene.add(globals.skySphere);
-
-    // Realistic Grass Floor
-    const floorGeo = new THREE.PlaneGeometry(1000, 1000);
-    const floorMat = new THREE.MeshStandardMaterial({ roughness: 1.0, metalness: 0.0 });
-    // Use github's raw user content for standard threejs grass
-    textureLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/r128/examples/textures/terrain/grasslight-big.jpg', (tex) => {
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(50, 50);
-        tex.colorSpace = THREE.SRGBColorSpace;
-        floorMat.map = tex;
-        floorMat.needsUpdate = true;
-    });
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    globals.scene.add(floor);
-    globals.environmentMeshes.push(floor);
-
-    const stationPos = globals.stationPos;
-    const stationGeo = new THREE.BoxGeometry(3, 3, 3);
-    const stationMat = new THREE.MeshBasicMaterial({ color: 0x00aaff, wireframe: true, toneMapped: false });
-    globals.stationMesh = new THREE.Mesh(stationGeo, stationMat);
-    globals.stationMesh.position.copy(stationPos);
+    globals.stationMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 0), coreMat);
+    globals.stationMesh.position.copy(globals.stationPos);
+    const outerHalo = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.82, 0),
+        new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true, transparent: true, opacity: 0.5 })
+    );
+    globals.stationMesh.add(outerHalo);
     globals.scene.add(globals.stationMesh);
-    globals.environmentMeshes.push(globals.stationMesh);
-    
-    const stationCoreGeo = new THREE.BoxGeometry(2.8, 2.8, 2.8);
-    const stationCoreMat = new THREE.MeshBasicMaterial({ color: 0x0044aa, transparent: true, opacity: 0.5, toneMapped: false });
-    const stationCore = new THREE.Mesh(stationCoreGeo, stationCoreMat);
-    globals.stationMesh.add(stationCore);
+    globals.environmentMeshes.push(stationGroup, globals.stationMesh);
 
-    globals.stationLight = new THREE.PointLight(0x00aaff, 0, 20);
-    globals.stationLight.position.copy(stationPos);
+    globals.stationLight = new THREE.PointLight(0x00aaff, 8.0, 22);
+    globals.stationLight.position.set(stX, globals.stationPos.y + 0.7, stZ);
     globals.scene.add(globals.stationLight);
 
-    // Environment Mapping - Restore royal esplanade for surroundings
-    new RGBELoader().load('https://raw.githubusercontent.com/mrdoob/three.js/r128/examples/textures/equirectangular/royal_esplanade_1k.hdr', function(texture) {
-        texture.mapping = THREE.EquirectangularReflectionMapping;
-        globals.scene.environment = texture;
-        globals.envMapTexture = texture;
-    }, undefined, function(err) {
-        console.error("Engine env map failed:", err);
-    });
+    // Infinite Minecraft-style 16x16 Chunked Voxel World + Destructible Structures, Trees & Grass
+    globals.chunkWorld = new ChunkWorldManager(globals.scene, globals.stationPos);
+    globals.chunkWorld.onTntExplode = triggerTntExplosionEffects;
+    globals.chunkWorld.update(
+        globals.yawObj.position.x,
+        globals.yawObj.position.z,
+        state.settings.chunkRenderDistance,
+        true
+    );
 
-    window.addEventListener('resize', () => {
-        globals.camera.aspect = window.innerWidth / window.innerHeight; 
-        globals.camera.updateProjectionMatrix();
-        globals.renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+    initLocalPlayerBody();
+    const spawnTopY = globals.chunkWorld.getTopYAt(0, 0);
+    resetPlayerPhysicsAt(0, spawnTopY, 0);
+
+    updateEnvironmentLighting();
+
+    window.addEventListener('resize', handleWindowResize);
+}
+
+function handleWindowResize() {
+    if (!globals.camera || !globals.renderer) return;
+    globals.camera.aspect = window.innerWidth / window.innerHeight;
+    globals.camera.updateProjectionMatrix();
+    globals.renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
 let running = false;
+let rafId: number | null = null;
 let lastFpsUpdateTime = 0;
 let frameCount = 0;
 
@@ -2368,7 +2073,8 @@ export function startGameLoop() {
     lastFpsUpdateTime = performance.now();
 
     function loop() {
-        requestAnimationFrame(loop);
+        if (!running) return;
+        rafId = requestAnimationFrame(loop);
 
         // Frame timing for FPS counter
         frameCount++;
@@ -2390,18 +2096,20 @@ export function startGameLoop() {
             child.layers.set(1);
         });
 
-        // Pass 0: World (darkens beautifully based on current night/day cycle or forced mode)
-        const effectiveRatio = getEffectiveDayTimerRatio();
-        const { sunHeight } = getSunAngleAndHeight(effectiveRatio);
-        const nightDimmer = THREE.MathUtils.lerp(0.08, 1.0, Math.max(0, sunHeight));
-        globals.renderer.toneMappingExposure = state.settings.envBrightness * nightDimmer;
+        // Pass 0: World (preserves readable moonlight & shadows at night)
+        const celestial = globals.lastCelestialState || computeCelestialState(getEffectiveDayTimerRatio());
+        const lightingParams = computeLightingParams(
+            celestial,
+            state.settings.performanceMode,
+            state.settings.gunBrightness
+        );
+        globals.renderer.toneMappingExposure = state.settings.envBrightness * lightingParams.worldExposureMultiplier;
         globals.camera.layers.set(0);
         globals.renderer.render(globals.scene, globals.camera);
 
         // Pass 1: Viewmodel
         globals.renderer.clearDepth();
-        const gunNightDimmer = THREE.MathUtils.lerp(0.12, 1.0, Math.max(0, sunHeight));
-        globals.renderer.toneMappingExposure = state.settings.gunBrightness * gunNightDimmer;
+        globals.renderer.toneMappingExposure = state.settings.gunBrightness * lightingParams.gunExposureMultiplier;
         globals.camera.layers.set(1);
         globals.renderer.render(globals.scene, globals.camera);
 
@@ -2409,4 +2117,25 @@ export function startGameLoop() {
         globals.camera.layers.set(0);
     }
     loop();
+}
+
+export function cleanupEngine() {
+    running = false;
+    if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+    }
+    window.removeEventListener('resize', handleWindowResize);
+    state.entities.zombies = [];
+    state.entities.bullets = [];
+    state.entities.particles = [];
+    state.entities.trails = [];
+    state.entities.floatingTexts.forEach(ft => ft.element?.remove?.());
+    state.entities.floatingTexts = [];
+    globals.environmentMeshes = [];
+    globals.worldColliders = [];
+    activeMuzzleFlashes.length = 0;
+    if (globals.renderer) {
+        globals.renderer.dispose();
+    }
 }

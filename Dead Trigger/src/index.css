@@ -11,7 +11,7 @@
     --text-muted: #7d8a83;
 }
 
-body {
+.dead-trigger-root {
     margin: 0; padding: 0; overflow: hidden;
     background-color: var(--bg-color);
     font-family: 'Segoe UI', 'Roboto', Helvetica, Arial, sans-serif;
@@ -316,122 +316,198 @@ h1.title-glow {
 
 /* Modals Refurbished */
 .modal-overlay {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    background: rgba(4, 5, 4, 0.88);
+    position: absolute;
+    top: 0; left: 0;
+    width: 100vw; height: 100vh;
+    background: rgba(4, 5, 4, 0.85);
     backdrop-filter: blur(8px);
-    z-index: 99999 !important;
+    z-index: 100;
     display: none;
     justify-content: center;
     align-items: center;
-    opacity: 1 !important;
-    pointer-events: auto !important;
 }
 .modal-window {
     background: linear-gradient(180deg, rgba(12, 14, 12, 0.97) 0%, rgba(5, 6, 5, 0.99) 100%);
     border: 2px solid rgba(170, 0, 0, 0.5);
     border-top: 4px solid var(--blood-red);
     border-radius: 6px;
-    padding: 16px 20px;
-    width: 900px;
-    max-width: 92vw;
-    max-height: 80vh;
+    padding: 35px;
+    width: 1400px;
+    max-width: 96%;
+    max-height: 88vh;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 20px;
     box-shadow: 0 20px 80px rgba(0, 0, 0, 0.95), 0 0 30px rgba(170, 0, 0, 0.15);
 }
 .modal-header {
     font-family: 'Creepster', cursive;
-    font-size: 2rem;
+    font-size: 3rem;
     color: var(--blood-red);
-    letter-spacing: 3px;
+    letter-spacing: 5px;
     text-align: center;
     border-bottom: 1px solid rgba(170, 0, 0, 0.25);
-    padding-bottom: 8px;
-    margin-bottom: 4px;
+    padding-bottom: 15px;
+    margin-bottom: 10px;
     text-shadow: 0 0 15px rgba(255, 37, 37, 0.3);
+}
+.armory-window {
+    max-width: 1360px;
+    width: 94vw;
+    background: rgba(10, 12, 14, 0.96) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-top: 2px solid var(--blood-red) !important;
+    border-radius: 8px !important;
+    padding: 24px 28px !important;
+    gap: 16px !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85) !important;
+}
+.armory-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 12px;
+    margin-bottom: 4px;
+}
+.armory-title-text {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 2px;
+    color: #f4f6f5;
+    line-height: 1;
+}
+.armory-close-btn {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: #9aa6a0;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.95rem;
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+}
+.armory-close-btn:hover {
+    background: rgba(255, 37, 37, 0.16);
+    border-color: rgba(255, 37, 37, 0.6);
+    color: #ffffff;
 }
 .armory-layout {
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
-    gap: 8px;
+    gap: 18px;
     justify-content: space-between;
     overflow-x: auto;
     padding-bottom: 8px;
 }
 .armory-column {
     flex: 1;
-    min-width: 125px;
-    background: rgba(0, 0, 0, 0.6);
+    min-width: 190px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.column-title {
+    color: #9aa6a0;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.15rem;
+    letter-spacing: 1.5px;
+    text-align: left;
+    margin-bottom: 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 6px;
+}
+
+/* Clean Armory weapon cards */
+.weapon-btn {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 6px;
-    padding: 8px;
-    border: 1px solid rgba(125, 138, 131, 0.12);
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
     display: flex;
     flex-direction: column;
     gap: 6px;
 }
-.column-title {
-    color: var(--warn-orange);
-    font-family: 'Bebas Neue', sans-serif;
-    font-size: 1.1rem;
-    letter-spacing: 1px;
-    text-align: center;
-    margin-bottom: 3px;
-    border-bottom: 1px solid rgba(255, 106, 0, 0.15);
-    padding-bottom: 4px;
-}
-
-/* Gritty survivor item button */
-.weapon-btn {
-    background: linear-gradient(180deg, rgba(8, 8, 8, 0.9), rgba(2, 2, 2, 0.95));
-    border: 1px solid rgba(170, 0, 0, 0.25);
-    border-radius: 4px;
-    padding: 8px 10px;
-    cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.165, 0.84, 0.44, 1);
-    position: relative;
-    overflow: hidden;
-    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.6);
-}
 .weapon-btn:hover {
-    background: linear-gradient(180deg, rgba(22, 6, 6, 0.95), rgba(8, 2, 2, 0.98));
-    border-color: var(--blood-red);
-    box-shadow: 0 0 15px rgba(255, 37, 37, 0.25), inset 0 0 5px rgba(0,0,0,0.8);
-    transform: scale(1.02);
+    background: rgba(255, 37, 37, 0.08);
+    border-color: rgba(255, 70, 70, 0.55);
+    transform: translateY(-1px);
 }
 .weapon-btn.active {
-    background: rgba(10, 10, 10, 0.7);
-    border-color: #444;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(136, 170, 204, 0.4);
 }
 .weapon-btn.active-equipped {
-    background: linear-gradient(180deg, rgba(15, 45, 15, 0.45), rgba(4, 15, 4, 0.55));
-    border-color: var(--neon-accent);
-    box-shadow: 0 0 12px rgba(57, 255, 20, 0.2), inset 0 0 8px rgba(57, 255, 20, 0.1);
+    background: rgba(57, 255, 20, 0.08);
+    border-color: rgba(57, 255, 20, 0.75);
 }
-
+.weapon-btn-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
 .weapon-btn-name {
     display: block;
-    color: #ffffff;
+    color: #f4f6f5;
     font-family: 'Bebas Neue', sans-serif;
-    font-size: 1.15rem;
+    font-size: 1.3rem;
     font-weight: 500;
-    letter-spacing: 0.5px;
-    margin-bottom: 2px;
+    letter-spacing: 0.8px;
+    line-height: 1.05;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
-.weapon-btn-stats {
-    display: block;
-    color: var(--text-muted);
-    font-size: 0.65rem;
+.weapon-equipped-tag {
+    display: none;
     font-family: 'Orbitron', monospace;
-    letter-spacing: 0.5px;
-    margin-top: 5px;
+    font-size: 0.58rem;
+    font-weight: 700;
+    color: #39ff14;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
 }
+.weapon-btn.active-equipped .weapon-equipped-tag {
+    display: inline;
+}
+.weapon-stat-grid {
+    display: grid;
+    grid-template-columns: 1.25fr 0.85fr 0.9fr;
+    gap: 6px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.stat-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.54rem;
+    color: #6d7873;
+    letter-spacing: 0.5px;
+}
+.stat-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 0.76rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.stat-value.text-red { color: #f87171; }
+.stat-value.text-orange { color: #fbbf24; }
+.stat-value.text-green { color: #4ade80; }
 
 .controls-help {
     position: absolute;

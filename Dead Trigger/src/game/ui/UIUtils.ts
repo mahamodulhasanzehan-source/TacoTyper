@@ -134,7 +134,6 @@ export function toggleMenu(menuType: string | null) {
     const prob = document.getElementById('probModal');
     const survShop = document.getElementById('survivalShopModal');
     const bright = document.getElementById('brightModal');
-    const startScreen = document.getElementById('startScreen');
 
     if (shop) shop.style.display = 'none'; 
     if (prob) prob.style.display = 'none'; 
@@ -144,35 +143,16 @@ export function toggleMenu(menuType: string | null) {
     state.menuOpen = menuType;
 
     if (menuType === 'shop' || menuType === 'prob' || menuType === 'survivalShop' || menuType === 'bright') {
-        if (startScreen) startScreen.style.display = 'none';
         document.exitPointerLock();
-        state.mouse = false; 
-        state.player.ads = false; 
-        state.paused = true;
-        if (menuType === 'shop' && shop) { 
-            shop.style.display = 'flex'; 
-            shop.style.opacity = '1';
-            shop.style.pointerEvents = 'auto';
-            updateArmoryHighlights(); 
-        }
-        if (menuType === 'survivalShop' && survShop) { 
-            survShop.style.display = 'flex'; 
-            survShop.style.opacity = '1';
-            survShop.style.pointerEvents = 'auto';
-            updateSurvivalShop(); 
-        }
-        if (menuType === 'prob' && prob) {
-            prob.style.display = 'flex';
-            prob.style.opacity = '1';
-            prob.style.pointerEvents = 'auto';
-        }
-        if (menuType === 'bright' && bright) {
-            bright.style.display = 'flex';
-            bright.style.opacity = '1';
-            bright.style.pointerEvents = 'auto';
-        }
+        state.mouse = false; state.player.ads = false; state.paused = true;
+        if (menuType === 'shop' && shop) { shop.style.display = 'flex'; updateArmoryHighlights(); }
+        if (menuType === 'survivalShop' && survShop) { survShop.style.display = 'flex'; updateSurvivalShop(); }
+        if (menuType === 'prob' && prob) prob.style.display = 'flex';
+        if (menuType === 'bright' && bright) bright.style.display = 'flex';
     } else {
         state.paused = false;
+        const startScreen = document.getElementById('startScreen');
+        if (startScreen) startScreen.style.display = 'none';
         if (state.gameMode !== 'tinkerer') {
             document.body.requestPointerLock();
         }

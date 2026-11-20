@@ -19,6 +19,13 @@ export function createFloatingText(pos: THREE.Vector3, textStr: string, colorHex
     state.entities.floatingTexts.push({ element: div, pos: worldPos, life: 1.0 });
 }
 
+export const BLOCK_PARTICLE_SCALE = 0.75;
+
+export function getBlockBreakParticleCount(baseCount: number, performanceMode: boolean): number {
+    if (performanceMode || baseCount <= 0) return 0;
+    return Math.max(1, Math.round(baseCount * BLOCK_PARTICLE_SCALE));
+}
+
 export function createParticles(pos: THREE.Vector3, color: number, count: number) {
     if (state.settings.disableRealisticGuns) {
         count = Math.floor(count * 0.2);
@@ -33,7 +40,14 @@ export function createParticles(pos: THREE.Vector3, color: number, count: number
     }
 }
 
+export function createBlockBreakParticles(pos: THREE.Vector3, color: number, baseCount: number) {
+    const count = getBlockBreakParticleCount(baseCount, state.settings.performanceMode);
+    if (count <= 0) return;
+    createParticles(pos, color, count);
+}
+
 export function createHitscanTrail(start: THREE.Vector3, end: THREE.Vector3, colorHex: string | number = 0xffe633, thickness = 0.05, life = 0.315) {
+    if (state.settings.performanceMode) return;
     const dist = start.distanceTo(end);
     if (dist < 0.05) return;
     const mesh = new THREE.Mesh(
@@ -54,6 +68,7 @@ export function createHitscanTrail(start: THREE.Vector3, end: THREE.Vector3, col
 }
 
 export function createBulletTracerSegment(start: THREE.Vector3, end: THREE.Vector3, colorHex: string | number = 0xffe633, thickness = 0.045, life = 0.315) {
+    if (state.settings.performanceMode) return;
     const dist = start.distanceTo(end);
     if (dist < 0.05) return;
     const mesh = new THREE.Mesh(

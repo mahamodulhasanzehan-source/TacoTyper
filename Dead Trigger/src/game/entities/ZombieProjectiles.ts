@@ -4,6 +4,8 @@ import { state } from '../state';
 import { createParticles } from './Particles';
 import { playSound } from '../audio/AudioSys';
 import { updateSurvivalHUD } from '../ui/UIUtils';
+import { BEDROCK_Y, BREAKABLE_HP_SCALE } from '../environment/VoxelBlocks';
+import { getPlayerCenterPos, getPlayerHitboxBox3, getPlayerFeetY } from './PlayerPhysics';
 
 export type ZombieProjectileType = 'arrow' | 'acid' | 'boulder' | 'fireball' | 'spectral';
 
@@ -234,7 +236,7 @@ export function spawnFireball(origin: THREE.Vector3, target: THREE.Vector3, dama
 export function spawnSpectralHomingOrb(origin: THREE.Vector3, damage: number = 22) {
     if (!globals.scene || !globals.yawObj) return;
 
-    const targetPos = globals.yawObj.position.clone();
+    const targetPos = getPlayerCenterPos();
     const dir = new THREE.Vector3().subVectors(targetPos, origin).normalize();
 
     const group = new THREE.Group();
@@ -277,9 +279,8 @@ export function spawnSpectralHomingOrb(origin: THREE.Vector3, damage: number = 2
 export function spawnStoneBarricade(orcPos: THREE.Vector3, playerPos: THREE.Vector3) {
     if (!globals.scene) return;
 
-    // Position wall between Orc and player
     const midPoint = new THREE.Vector3().lerpVectors(orcPos, playerPos, 0.45);
-    midPoint.y = 0;
+    midPoint.y = globals.chunkWorld ? globals.chunkWorld.getTopYAt(midPoint.x, midPoint.z) : 0;
 
     const wallGroup = new THREE.Group();
     const colliders: THREE.Box3[] = [];
@@ -297,13 +298,11 @@ export function spawnStoneBarricade(orcPos: THREE.Vector3, playerPos: THREE.Vect
         emissiveIntensity: 2.2
     });
 
-    // Vector perpendicular to line between Orc & player for wall width
     const forward = new THREE.Vector3().subVectors(playerPos, orcPos);
     forward.y = 0;
     forward.normalize();
     const tangent = new THREE.Vector3(-forward.z, 0, forward.x);
 
-    // 3 interlocking stone monolith pillars
     const pillarWidth = 1.3;
     const offsets = [-pillarWidth, 0, pillarWidth];
 
@@ -315,15 +314,14 @@ export function spawnStoneBarricade(orcPos: THREE.Vector3, playerPos: THREE.Vect
         pillar.receiveShadow = true;
 
         const pos = midPoint.clone().addScaledVector(tangent, offset);
-        pos.y = pHeight / 2;
+        const baseY = globals.chunkWorld ? globals.chunkWorld.getTopYAt(pos.x, pos.z) : 0;
+        pos.y = baseY + pHeight / 2;
         pillar.position.copy(pos);
 
-        // Slight natural rotation
         pillar.rotation.y = (idx - 1) * 0.15;
         wallGroup.add(pillar);
         meshes.push(pillar);
 
-        // Glowing earth rune on central pillar
         if (idx === 1) {
             const rune = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.8, 0.85), runeMat);
             rune.position.copy(pos);
@@ -331,11 +329,9 @@ export function spawnStoneBarricade(orcPos: THREE.Vector3, playerPos: THREE.Vect
             meshes.push(rune);
         }
 
-        // Add bounding box collider
         const bbox = new THREE.Box3().setFromObject(pillar);
         colliders.push(bbox);
 
-        // Ground burst dust
         createParticles(pos, 0x8b7355, 12);
         createParticles(pos, 0x33ff66, 6);
     });
@@ -343,12 +339,13 @@ export function spawnStoneBarricade(orcPos: THREE.Vector3, playerPos: THREE.Vect
     globals.scene.add(wallGroup);
     playSound('zombie_slam');
 
+    const barricadeHp = Math.round(120 * BREAKABLE_HP_SCALE);
     activeStoneBarricades.push({
         group: wallGroup,
         colliders,
         meshes,
-        hp: 120,
-        maxHp: 120,
+        hp: barricadeHp,
+        maxHp: barricadeHp,
         life: 8.0,
         maxLife: 8.0
     });
@@ -368,14 +365,17 @@ export function spawnGroundFirePatch(pos: THREE.Vector3, radius: number = 2.8, d
         opacity: 0.65,
         depthWrite: false
     });
+    const surfaceY = globals.chunkWorld ? globals.chunkWorld.getTopYAt(pos.x, pos.z) : 0;
     const mesh = new THREE.Mesh(fireGeo, fireMat);
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(pos.x, 0.04, pos.z);
+    mesh.position.set(pos.x, surfaceY + 0.04, pos.z);
     globals.scene.add(mesh);
 
+    const patchPos = pos.clone();
+    patchPos.y = surfaceY;
     activeGroundFirePatches.push({
         mesh,
-        pos: pos.clone(),
+        pos: patchPos,
         radius,
         life: duration,
         damageTimer: 0
@@ -388,8 +388,8 @@ export function spawnGroundFirePatch(pos: THREE.Vector3, radius: number = 2.8, d
 
 export function updateZombieProjectiles(delta: number) {
     if (!globals.scene || !globals.yawObj) return;
-    const playerPos = globals.yawObj.position.clone();
-    playerPos.y = Math.max(0.5, playerPos.y);
+    const playerPos = getPlayerCenterPos();
+    const playerBox = getPlayerHitboxBox3(0.15);
 
     // Update Projectiles
     for (let i = activeZombieProjectiles.length - 1; i >= 0; i--) {
@@ -416,6 +416,7 @@ export function updateZombieProjectiles(delta: number) {
             p.mesh.lookAt(p.mesh.position.clone().add(p.dir));
         }
 
+        const prevPos = p.mesh.position.clone();
         const moveStep = p.speed * delta;
         p.mesh.position.addScaledVector(p.dir, moveStep);
 
@@ -425,6 +426,7 @@ export function updateZombieProjectiles(delta: number) {
         }
 
         let hit = false;
+        let impactPos = p.mesh.position.clone();
 
         // Collision against Stone Barricades
         for (let bIdx = activeStoneBarricades.length - 1; bIdx >= 0; bIdx--) {
@@ -443,9 +445,11 @@ export function updateZombieProjectiles(delta: number) {
             if (hit) break;
         }
 
-        // Collision against player
-        const distToPlayer = p.mesh.position.distanceTo(playerPos);
-        const hitDist = p.aoeRadius ? p.aoeRadius * 0.6 : 1.3;
+        // Collision against player physical hitbox
+        const distToPlayer = playerBox.distanceToPoint(p.mesh.position);
+        const hitDist = p.aoeRadius ? p.aoeRadius * 0.45 : 0.45;
+        const boulderWorldDmg = Math.round(140 * BREAKABLE_HP_SCALE);
+        const fireballWorldDmg = Math.round(120 * BREAKABLE_HP_SCALE);
 
         if (!hit && distToPlayer < hitDist) {
             hit = true;
@@ -466,28 +470,59 @@ export function updateZombieProjectiles(delta: number) {
 
             createParticles(p.mesh.position, 0xff0000, 10);
 
-            // Trigger Fireball ground patch
-            if (p.type === 'fireball') {
+            if (p.type === 'boulder') {
+                globals.chunkWorld?.applyAreaDamage(p.mesh.position, 2.4, boulderWorldDmg, 7);
+            } else if (p.type === 'fireball') {
+                globals.chunkWorld?.applyAreaDamage(p.mesh.position, 2.2, fireballWorldDmg, 5);
                 spawnGroundFirePatch(p.mesh.position, 3.0, 4.0);
+            }
+        } else if (hit) {
+            if (p.type === 'boulder') {
+                globals.chunkWorld?.applyAreaDamage(p.mesh.position, 2.4, boulderWorldDmg, 7);
+            } else if (p.type === 'fireball') {
+                globals.chunkWorld?.applyAreaDamage(p.mesh.position, 2.2, fireballWorldDmg, 5);
             }
         }
 
-        // Floor collision
-        if (!hit && p.mesh.position.y <= 0.1) {
-            hit = true;
-            createParticles(p.mesh.position, p.color, p.type === 'boulder' ? 18 : 6);
-            if (p.type === 'boulder') {
-                playSound('zombie_slam');
-                // AoE splash damage to player if close to impact
-                if (distToPlayer < 4.5) {
-                    const aoeDmg = Math.round(p.damage * (1 - distToPlayer / 4.5));
-                    state.survival.health -= aoeDmg;
-                    playSound('damage');
-                    state.survival.damageFlashTimer = 0.25;
-                    updateSurvivalHUD();
+        // World voxel / destructible prop collision
+        if (!hit) {
+            const worldHit = globals.chunkWorld
+                ? globals.chunkWorld.raycastWorld(prevPos, p.dir, Math.max(0.15, moveStep), globals.environmentMeshes)
+                : null;
+            const bedrockFloor = BEDROCK_Y + 1.05;
+
+            if (worldHit) {
+                hit = true;
+                impactPos = worldHit.point.clone();
+                if (p.type !== 'boulder' && p.type !== 'fireball') {
+                    if (worldHit.kind === 'voxel') {
+                        globals.chunkWorld!.damageVoxel(worldHit.bx, worldHit.by, worldHit.bz, p.damage, impactPos);
+                    } else if (worldHit.kind === 'prop') {
+                        globals.chunkWorld!.damageProp(worldHit.prop, p.damage, impactPos);
+                    }
                 }
-            } else if (p.type === 'fireball') {
-                spawnGroundFirePatch(p.mesh.position, 2.8, 4.0);
+            } else if (p.mesh.position.y <= bedrockFloor) {
+                hit = true;
+                impactPos = p.mesh.position.clone();
+            }
+
+            if (hit) {
+                createParticles(impactPos, p.color, p.type === 'boulder' ? 18 : 6);
+                if (p.type === 'boulder') {
+                    playSound('zombie_slam');
+                    globals.chunkWorld?.applyAreaDamage(impactPos, 2.4, boulderWorldDmg, 7);
+                    const playerSplashDist = playerBox.distanceToPoint(impactPos);
+                    if (playerSplashDist < 4.5) {
+                        const aoeDmg = Math.round(p.damage * (1 - playerSplashDist / 4.5));
+                        state.survival.health -= aoeDmg;
+                        playSound('damage');
+                        state.survival.damageFlashTimer = 0.25;
+                        updateSurvivalHUD();
+                    }
+                } else if (p.type === 'fireball') {
+                    globals.chunkWorld?.applyAreaDamage(impactPos, 2.2, fireballWorldDmg, 5);
+                    spawnGroundFirePatch(impactPos, 2.8, 4.0);
+                }
             }
         }
 
@@ -513,19 +548,19 @@ export function updateZombieProjectiles(delta: number) {
         patch.life -= delta;
         patch.damageTimer += delta;
 
-        // Flicker fire opacity & emit flame particles
         if (patch.mesh.material instanceof THREE.Material) {
             patch.mesh.material.opacity = 0.4 + Math.sin(Date.now() * 0.01) * 0.2;
         }
         if (Math.random() < 0.35) {
             const pX = patch.pos.x + (Math.random() - 0.5) * patch.radius;
             const pZ = patch.pos.z + (Math.random() - 0.5) * patch.radius;
-            createParticles(new THREE.Vector3(pX, 0.2, pZ), 0xff4500, 1);
+            createParticles(new THREE.Vector3(pX, patch.pos.y + 0.2, pZ), 0xff4500, 1);
         }
 
         // Player step-in damage (burn per 0.5s)
         const dist = new THREE.Vector2(playerPos.x - patch.pos.x, playerPos.z - patch.pos.z).length();
-        if (dist <= patch.radius && patch.damageTimer >= 0.5) {
+        const verticalDiff = Math.abs(getPlayerFeetY() - patch.pos.y);
+        if (dist <= patch.radius && verticalDiff < 2.2 && patch.damageTimer >= 0.5) {
             patch.damageTimer = 0;
             state.survival.health -= 8;
             playSound('damage');

@@ -12,7 +12,10 @@ import {
     spawnStoneBarricade
 } from './ZombieProjectiles';
 import { spawnZombies } from './ZombieManager';
+import { createZombieModel } from './ZombieModelFactory';
 import { SURVIVAL_ZOMBIES } from '../config/zombies';
+import { BREAKABLE_HP_SCALE } from '../environment/VoxelBlocks';
+import { isExplosionThreatToPlayer } from './PlayerPhysics';
 
 export interface ZombieCorpse {
     mesh: THREE.Group;
@@ -132,11 +135,14 @@ export function updateCorpses(delta: number) {
         corpse.life -= delta;
         corpse.fallAnimTime += delta;
 
-        // If dead entity was in air (like flying phantom), drop to ground floor level
-        if (corpse.mesh.position.y > 0.08) {
-            corpse.mesh.position.y = THREE.MathUtils.lerp(corpse.mesh.position.y, 0.08, delta * 5.0);
+        const groundY = globals.chunkWorld
+            ? globals.chunkWorld.getTopYAt(corpse.mesh.position.x, corpse.mesh.position.z)
+            : 0;
+        const restY = groundY + 0.08;
+        if (corpse.mesh.position.y > restY) {
+            corpse.mesh.position.y = THREE.MathUtils.lerp(corpse.mesh.position.y, restY, delta * 5.0);
         } else {
-            corpse.mesh.position.y = 0.08; // Rest firmly above the double-layer floor surface
+            corpse.mesh.position.y = restY;
         }
 
         // Fall Down Ragdoll Animation (0 to 0.45s)
@@ -218,10 +224,8 @@ function spawnMiniSlimesOnDeath(origin: THREE.Vector3) {
         const spawnPos = origin.clone();
         spawnPos.x += Math.cos(offsetAngle) * 1.2;
         spawnPos.z += Math.sin(offsetAngle) * 1.2;
-        spawnPos.y = 0;
+        spawnPos.y = globals.chunkWorld ? globals.chunkWorld.getTopYAt(spawnPos.x, spawnPos.z) : 0;
 
-        // Trigger spawn
-        const { createZombieModel } = require('./ZombieModelFactory');
         const modelRes = createZombieModel(miniStats, 'minislime');
         modelRes.mesh.position.copy(spawnPos);
         globals.scene.add(modelRes.mesh);
@@ -240,6 +244,9 @@ function spawnMiniSlimesOnDeath(origin: THREE.Vector3) {
             scale: 0.55,
             isDead: false,
             animTime: Math.random() * 5,
+            targetY: spawnPos.y,
+            vy: 0,
+            lastJumpTime: 0,
             userData: {
                 ...miniStats,
                 lastHitTime: Date.now(),
@@ -261,11 +268,12 @@ export function triggerBloaterExplosion(origin: THREE.Vector3, sourceZ: any) {
     createParticles(origin, 0x55ff00, 32);
     createParticles(origin, 0xffaa00, 22);
     createParticles(origin, 0x225500, 18);
+    globals.chunkWorld?.applyAreaDamage(origin, 3.2, Math.round(180 * BREAKABLE_HP_SCALE), 10);
 
     // Blast damage to player
-    const distToPlayer = globals.yawObj.position.distanceTo(origin);
-    if (distToPlayer < 7.0) {
-        const dmg = Math.round(40 * (1 - distToPlayer / 7.0) + 12);
+    const blastCheck = isExplosionThreatToPlayer(origin, 7.0);
+    if (blastCheck.hit) {
+        const dmg = Math.round(40 * (1 - blastCheck.dist / 7.0) + 12);
         state.survival.health -= dmg;
         playSound('damage');
         state.survival.damageFlashTimer = 0.35;
@@ -296,6 +304,49 @@ export function triggerBloaterExplosion(origin: THREE.Vector3, sourceZ: any) {
 
             if (other.hp <= 0) {
                 killZombie(other, false);
+            }
+        }
+    }
+}
+
+export function triggerTntExplosionEffects(origin: THREE.Vector3, radius: number = 7): void {
+    playSound('zombie_explode');
+    createParticles(origin, 0xff4500, 34);
+    createParticles(origin, 0xffcc22, 24);
+    createParticles(origin, 0x2a2a2a, 18);
+
+    const blastCheck = isExplosionThreatToPlayer(origin, radius);
+    if (blastCheck.hit) {
+        const dmg = Math.round(65 * (1 - blastCheck.dist / radius) + 15);
+        state.survival.health -= dmg;
+        playSound('damage');
+        state.survival.damageFlashTimer = 0.35;
+        state.survival.playerDamageVignetteTimer = 0.5;
+        updateSurvivalHUD();
+
+        if (state.survival.health <= 0) {
+            if ((globals as any).triggerPlayerDeath) {
+                (globals as any).triggerPlayerDeath();
+            } else {
+                state.survival.health = 0;
+                updateSurvivalHUD();
+            }
+        }
+    }
+
+    for (let i = state.entities.zombies.length - 1; i >= 0; i--) {
+        const other = state.entities.zombies[i];
+        if (!other || other.isDead) continue;
+
+        const d = other.mesh.position.distanceTo(origin);
+        if (d <= radius) {
+            const chainDmg = Math.round(320 * (1 - d / radius) + 60);
+            other.hp -= chainDmg;
+            updateZombieHealthHUD(other);
+            createParticles(other.mesh.position, 0xff6600, 5);
+
+            if (other.hp <= 0) {
+                killZombie(other, true);
             }
         }
     }
@@ -340,12 +391,13 @@ export function triggerBruteSlam(brute: any) {
     playSound('zombie_slam');
 
     const slamPos = brute.mesh.position.clone();
-    slamPos.y = 0.1;
+    slamPos.y = (globals.chunkWorld ? globals.chunkWorld.getTopYAt(slamPos.x, slamPos.z) : 0) + 0.1;
     createParticles(slamPos, 0xff5500, 24);
     createParticles(slamPos, 0x444444, 20);
+    globals.chunkWorld?.applyAreaDamage(slamPos, 2.8, Math.round(160 * BREAKABLE_HP_SCALE), 7);
 
-    const distToPlayer = globals.yawObj.position.distanceTo(brute.mesh.position);
-    if (distToPlayer < 5.5) {
+    const slamCheck = isExplosionThreatToPlayer(brute.mesh.position, 5.5);
+    if (slamCheck.hit) {
         state.survival.health -= 30;
         playSound('damage');
         state.survival.damageFlashTimer = 0.3;
@@ -510,28 +562,36 @@ export function animateZombiePivots(z: any, delta: number, isMoving: boolean) {
     // BIPEDAL LOCOMOTION & IDLE
     // ==========================================
     if (isMoving) {
-        // 1. Legs Stride Cycle
-        const strideAmp = archetype === 'runner' ? 0.85 : archetype === 'brute' ? 0.6 : archetype === 'orc' ? 0.65 : 0.7;
+        // 1. Organic Leg Kinematics (with natural hip sway and subtle undead asymmetric limp)
+        const strideAmp = archetype === 'runner' ? 0.95 : archetype === 'brute' ? 0.65 : archetype === 'orc' ? 0.68 : 0.76;
         const legSwing = Math.sin(t) * strideAmp;
+        const isLimping = archetype === 'walker' || archetype === 'bloater';
+        const limpOffset = isLimping ? Math.sin(t * 0.5) * 0.12 : 0;
+        
         if (leftLeg && rightLeg) {
-            leftLeg.rotation.x = legSwing;
+            leftLeg.rotation.x = legSwing + limpOffset;
             rightLeg.rotation.x = -legSwing;
+            leftLeg.rotation.z = Math.sin(t) * 0.04;
+            rightLeg.rotation.z = -Math.sin(t) * 0.04;
         }
 
-        // 2. Vertical Pelvic Step-Bobbing
-        const stepBob = -Math.abs(Math.sin(t)) * 0.08 * scale;
+        // 2. Vertical Pelvic Step-Bobbing & Lateral Hip Sway
+        const stepBob = -Math.abs(Math.sin(t)) * (archetype === 'runner' ? 0.12 : 0.08) * scale;
         body.position.y = stepBob;
+        body.position.x = Math.sin(t) * 0.03 * scale;
 
-        // 3. Torso Forward Tilt
-        const fwdTilt = archetype === 'runner' ? 0.35 : archetype === 'brute' ? 0.18 : archetype === 'orc' ? 0.22 : 0.14;
-        body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, fwdTilt, delta * 8);
-        body.rotation.y = Math.sin(t) * 0.08;
-        body.rotation.z = Math.sin(t) * 0.04;
+        // 3. Torso Forward Tilt & Spine Counter-Rotation
+        const fwdTilt = archetype === 'runner' ? 0.42 : archetype === 'brute' ? 0.22 : archetype === 'orc' ? 0.25 : 0.18;
+        body.rotation.x = THREE.MathUtils.lerp(body.rotation.x, fwdTilt + Math.sin(t * 2) * 0.03, delta * 8);
+        body.rotation.y = Math.sin(t) * (archetype === 'runner' ? 0.14 : 0.09);
+        body.rotation.z = Math.cos(t) * 0.05;
 
-        // 4. Head Focus
+        // 4. Head Focus (Menacing tracking, aggressive twitch)
         if (head) {
-            head.rotation.x = -fwdTilt * 0.6 + Math.sin(t * 2) * 0.04;
-            head.rotation.y = -Math.sin(t) * 0.06;
+            const headTwitch = isLimping ? Math.sin(t * 3.5) * 0.04 : 0;
+            head.rotation.x = -fwdTilt * 0.7 + Math.sin(t * 2) * 0.05;
+            head.rotation.y = -Math.sin(t) * 0.08 + headTwitch;
+            head.rotation.z = -Math.cos(t) * 0.04;
         }
 
         // 5. Arm Poses

@@ -4,6 +4,171 @@ import { SOUND_THROTTLE, state } from '../state';
 import { base64Gun, base64Sniper } from './base64Audio';
 import { WEAPONS, SURVIVAL_WEAPONS } from '../config/weapons';
 
+async function generateSyntheticGunshot(ctx: AudioContext, type: 'ak47' | 'shotgun'): Promise<AudioBuffer> {
+    const sampleRate = ctx.sampleRate;
+    const duration = type === 'shotgun' ? 0.75 : 0.5;
+    const frameCount = sampleRate * duration;
+    const offlineCtx = new OfflineAudioContext(1, frameCount, sampleRate);
+
+    const osc = offlineCtx.createOscillator();
+    const oscGain = offlineCtx.createGain();
+    osc.type = type === 'shotgun' ? 'triangle' : 'sawtooth';
+    if (type === 'shotgun') {
+        osc.frequency.setValueAtTime(160, 0);
+        osc.frequency.exponentialRampToValueAtTime(20, 0.35);
+        oscGain.gain.setValueAtTime(1.5, 0);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, 0.5);
+    } else {
+        osc.frequency.setValueAtTime(220, 0);
+        osc.frequency.exponentialRampToValueAtTime(35, 0.2);
+        oscGain.gain.setValueAtTime(1.0, 0);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, 0.3);
+    }
+    osc.connect(oscGain);
+    oscGain.connect(offlineCtx.destination);
+    osc.start(0);
+    osc.stop(duration);
+
+    const noiseBuffer = offlineCtx.createBuffer(1, frameCount, sampleRate);
+    const output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < frameCount; i++) {
+        output[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleRate * (type === 'shotgun' ? 0.22 : 0.08)));
+    }
+    const noiseSource = offlineCtx.createBufferSource();
+    noiseSource.buffer = noiseBuffer;
+
+    const filter = offlineCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(type === 'shotgun' ? 2500 : 4200, 0);
+    filter.Q.setValueAtTime(2.5, 0);
+
+    const noiseGain = offlineCtx.createGain();
+    noiseGain.gain.setValueAtTime(type === 'shotgun' ? 2.0 : 1.4, 0);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, duration);
+
+    noiseSource.connect(filter);
+    filter.connect(noiseGain);
+    noiseGain.connect(offlineCtx.destination);
+    noiseSource.start(0);
+
+    if (type === 'shotgun') {
+        const pumpOsc = offlineCtx.createOscillator();
+        const pumpGain = offlineCtx.createGain();
+        pumpOsc.type = 'square';
+        pumpOsc.frequency.setValueAtTime(550, 0.25);
+        pumpOsc.frequency.exponentialRampToValueAtTime(120, 0.32);
+        pumpGain.gain.setValueAtTime(0.6, 0.25);
+        pumpGain.gain.exponentialRampToValueAtTime(0.001, 0.35);
+        pumpOsc.connect(pumpGain);
+        pumpGain.connect(offlineCtx.destination);
+        pumpOsc.start(0.25);
+        pumpOsc.stop(0.35);
+    }
+
+    return await offlineCtx.startRendering();
+}
+
+const NEW_WEAPON_AUDIO: Record<string, string> = {
+    smg: '/audio/new_mp5.ogg',
+    mac10: '/audio/new_mac10.ogg',
+    as_val: '/audio/new_asval.ogg',
+    krm262: '/audio/new_krm.ogg',
+};
+
+function resolveWeaponAudio(w: any, isSpatial: boolean = false): { buffer: AudioBuffer | null; rate: number; vol: number } {
+    let bufferToUse: AudioBuffer | null = null;
+    let rate = 1.0;
+    let vol = 1.0;
+
+    if (w.id === 'krm262') {
+        if (globals.weaponBuffs['krm262']) {
+            bufferToUse = globals.weaponBuffs['krm262'];
+            rate = 0.95;
+            vol = 4.6;
+        } else {
+            bufferToUse = globals.buffGun;
+            rate = 0.95;
+            vol = 2.4;
+        }
+    } else if (w.id === 'swarm_killer_ar') {
+        bufferToUse = globals.buffMinigun || globals.buffGun;
+        rate = 1.0;
+        vol = 0.33;
+    } else if (w.cat === 'sidearms') {
+        if (w.id === 'gs50' && globals.buffPistol) {
+            bufferToUse = globals.buffPistol;
+            rate = 1.0;
+            vol = 1.4;
+        } else if (w.id === 'pistol') {
+            bufferToUse = globals.buffGun;
+            rate = 1.4;
+            vol = 0.6;
+        } else {
+            bufferToUse = globals.buffGun;
+            rate = 1.25;
+            vol = 1.2;
+        }
+    } else if (w.cat === 'smg') {
+        if (w.id === 'uzi') {
+            bufferToUse = globals.buffGun;
+            rate = 0.85;
+            vol = 5.8;
+        } else if (globals.weaponBuffs[w.id]) {
+            bufferToUse = globals.weaponBuffs[w.id];
+            if (w.id === 'mac10') { rate = 1.05; vol = 2.1; }
+            else { rate = 1.02; vol = 3.0; }
+        } else {
+            bufferToUse = globals.buffGun;
+            if (w.id === 'mac10') { rate = 1.45; vol = 0.64; }
+            else { rate = 1.35; vol = 0.8; }
+        }
+    } else if (w.cat === 'ar' || w.cat === 'marksman' || w.cat === 'sniper') {
+        if (globals.weaponBuffs[w.id]) {
+            bufferToUse = globals.weaponBuffs[w.id];
+            rate = 1.0;
+            vol = 1.7;
+        } else if (w.id === 'kar98k') {
+            bufferToUse = globals.buffRifle || globals.buffSniper;
+            rate = 0.65;
+            vol = 0.75;
+        } else if (w.id === 'dlq33') {
+            bufferToUse = globals.buffSniper;
+            rate = 0.95;
+            vol = 1.1;
+        } else if (w.id === 'lw3_tundra') {
+            bufferToUse = globals.buffRifle;
+            rate = 0.85;
+            vol = 0.9;
+        } else if (w.cat === 'sniper') {
+            bufferToUse = globals.buffRifle || globals.buffSniper;
+            rate = 0.65;
+            vol = 1.0;
+        } else if (w.id === 'sks') {
+            bufferToUse = globals.buffRifle || globals.buffSniper;
+            rate = 0.7;
+            vol = 0.56;
+        } else if (w.id === 'grau556') {
+            bufferToUse = globals.buffGun;
+            rate = 1.1;
+            if (isSpatial) {
+                vol = 0.4;
+            } else {
+                const modeIdx = state.player.weaponMode || 0;
+                const isAuto = w.modes && w.modes[modeIdx] && w.modes[modeIdx].type === 'auto';
+                vol = isAuto ? 0.26 : 0.4;
+            }
+        } else if (w.id === 'odin') {
+            bufferToUse = globals.buffGun; rate = 0.45; vol = 1.8;
+        } else if (w.id === 'as_val') {
+            bufferToUse = globals.buffGun; rate = 0.9; vol = 0.4;
+        } else {
+            bufferToUse = globals.buffGun; rate = 1.15;
+        }
+    }
+
+    return { buffer: bufferToUse, rate, vol };
+}
+
 export async function decodeSounds() {
     if (!globals.audioCtx) return;
     try {
@@ -14,6 +179,41 @@ export async function decodeSounds() {
         const r2 = await fetch(base64Sniper);
         const ab2 = await r2.arrayBuffer();
         globals.buffSniper = await globals.audioCtx.decodeAudioData(ab2);
+
+        const rPistol = await fetch('/audio/pistol_shot.wav');
+        if (rPistol.ok) {
+            const abPistol = await rPistol.arrayBuffer();
+            globals.buffPistol = await globals.audioCtx.decodeAudioData(abPistol);
+        }
+
+        globals.buffAK47 = await generateSyntheticGunshot(globals.audioCtx, 'ak47');
+        globals.buffShotgun = await generateSyntheticGunshot(globals.audioCtx, 'shotgun');
+
+        const rRifle = await fetch('/audio/rifle.ogg');
+        if (rRifle.ok) {
+            const abRifle = await rRifle.arrayBuffer();
+            globals.buffRifle = await globals.audioCtx.decodeAudioData(abRifle);
+        }
+
+        const rMinigun = await fetch('/audio/minigun.ogg');
+        if (rMinigun.ok) {
+            const abMinigun = await rMinigun.arrayBuffer();
+            globals.buffMinigun = await globals.audioCtx.decodeAudioData(abMinigun);
+        }
+
+        await Promise.all(
+            Object.entries(NEW_WEAPON_AUDIO).map(async ([wId, url]) => {
+                try {
+                    const res = await fetch(url);
+                    if (res.ok) {
+                        const ab = await res.arrayBuffer();
+                        globals.weaponBuffs[wId] = await globals.audioCtx.decodeAudioData(ab);
+                    }
+                } catch {
+                    // Fallback to base buffer if individual clip fails
+                }
+            })
+        );
     } catch (e) {
         // Ignored for placeholder compatibility
     }
@@ -24,15 +224,59 @@ export function initAudio() {
         const AudioContextCls = window.AudioContext || (window as any).webkitAudioContext;
         globals.audioCtx = new AudioContextCls();
         const comp = globals.audioCtx.createDynamicsCompressor();
-        comp.threshold.value = -12; 
-        comp.knee.value = 10;
-        comp.ratio.value = 12; 
-        comp.attack.value = 0.003; 
+        comp.threshold.value = -2;
+        comp.knee.value = 12;
+        comp.ratio.value = 3;
+        comp.attack.value = 0.003;
         comp.release.value = 0.25;
         comp.connect(globals.audioCtx.destination);
         globals.audioCtx.masterOut = comp;
+
+        const gunComp = globals.audioCtx.createDynamicsCompressor();
+        gunComp.threshold.value = -2;
+        gunComp.knee.value = 12;
+        gunComp.ratio.value = 3;
+        gunComp.attack.value = 0.003;
+        gunComp.release.value = 0.25;
+
+        const gunInBus = globals.audioCtx.createGain();
+        gunInBus.gain.value = 1.0;
+
+        const gunAutoBus = globals.audioCtx.createGain();
+        gunAutoBus.gain.value = 1.0;
+
+        gunInBus.connect(gunComp);
+        gunComp.connect(gunAutoBus);
+        gunAutoBus.connect(globals.audioCtx.destination);
+
+        globals.audioCtx.gunInBus = gunInBus;
+        globals.audioCtx.gunAutoBus = gunAutoBus;
     }
     if (globals.audioCtx.state === 'suspended') globals.audioCtx.resume();
+}
+
+let autoFireDuckLevel = 0;
+
+export function computeAutoFireGain(duckLevel: number): number {
+    const clamped = Math.max(0, Math.min(1, duckLevel));
+    return 1.0 - 0.5 * clamped;
+}
+
+export function updateAutoFireVolume(delta: number, isFiringAuto: boolean) {
+    if (isFiringAuto) {
+        autoFireDuckLevel = Math.min(1.0, autoFireDuckLevel + delta / 0.7);
+    } else if (autoFireDuckLevel > 0) {
+        autoFireDuckLevel = Math.max(0.0, autoFireDuckLevel - delta / 0.85);
+    }
+    if (globals.audioCtx?.gunAutoBus) {
+        const targetGain = computeAutoFireGain(autoFireDuckLevel);
+        const busGain = globals.audioCtx.gunAutoBus.gain;
+        if (Math.abs(busGain.value - targetGain) > 0.002) {
+            const now = globals.audioCtx.currentTime;
+            busGain.cancelScheduledValues(now);
+            busGain.setValueAtTime(targetGain, now);
+        }
+    }
 }
 
 export function playSound(type: string, weaponId: string | null = null) {
@@ -53,51 +297,7 @@ export function playSound(type: string, weaponId: string | null = null) {
     if ((type === 'shoot' || type === 'shoot_fast') && weaponId) {
         const w = WEAPONS[weaponId] || SURVIVAL_WEAPONS[Object.keys(SURVIVAL_WEAPONS).find(k=>SURVIVAL_WEAPONS[k].id===weaponId)!];
         if (w && (w.cat !== 'special' || w.id === 'swarm_killer_ar' || w.id === 'krm262')) {
-            let bufferToUse = null;
-            let rate = 1.0;
-            let vol = 1.0;
-
-            if (w.id === 'krm262') {
-                bufferToUse = globals.buffGun || globals.buffSniper;
-                rate = 0.72;
-                vol = 4.2;
-            } else if (w.id === 'swarm_killer_ar') {
-                bufferToUse = globals.buffGun; rate = 1.7; vol = 0.33; // 70% reduction from 110%
-            } else if (w.cat === 'sidearms') {
-                bufferToUse = globals.buffGun;
-                if (w.id === 'gs50') { rate = 1.25; vol = 1.2; } else { rate = 1.4; vol = 0.6; }
-            } else if (w.cat === 'smg') {
-                bufferToUse = globals.buffGun;
-                if (w.id === 'mac10') {
-                    rate = 1.45;
-                    vol = 0.64; // 20% quieter than standard 0.8
-                } else if (w.id === 'uzi') {
-                    rate = 0.85; // Deep mechanical weight, but preserves the original high-quality gun buffer details
-                    vol = 5.8; // Doubled volume from 2.9 to make it twice as loud
-                } else {
-                    rate = 1.35;
-                    vol = 0.8;
-                }
-            } else if (w.cat === 'ar' || w.cat === 'marksman' || w.cat === 'sniper') {
-                if (w.cat === 'sniper' || w.id === 'kar98k') {
-                    bufferToUse = globals.buffSniper;
-                    rate = 1.0;
-                    if (w.id === 'lw3_tundra') vol = 0.7;
-                } 
-                else if (w.id === 'sks') { bufferToUse = globals.buffSniper; rate = 0.85; vol = 0.6; } 
-                else if (w.id === 'grau556') { 
-                    bufferToUse = globals.buffSniper; 
-                    rate = 1.1; 
-                    const modeIdx = state.player.weaponMode || 0;
-                    const isAuto = w.modes && w.modes[modeIdx] && w.modes[modeIdx].type === 'auto';
-                    vol = isAuto ? 0.26 : 0.4; // 35% reduction in full-auto mode
-                } 
-                else if (w.id === 'odin') { bufferToUse = globals.buffGun; rate = 0.45; vol = 1.8; } 
-                else if (w.id === 'as_val') { bufferToUse = globals.buffGun; rate = 0.9; vol = 0.4; }
-                else if (w.id === 'm13') { bufferToUse = globals.buffGun; rate = 1.6; vol = 0.5; }
-                else if (w.id === 'swarm_killer_ar') { bufferToUse = globals.buffGun; rate = 1.15; vol = 0.15; } // 70% reduction from 0.5
-                else { bufferToUse = globals.buffGun; rate = 1.15; }
-            }
+            const { buffer: bufferToUse, rate, vol } = resolveWeaponAudio(w, false);
 
             if (bufferToUse) {
                 const src = globals.audioCtx.createBufferSource();
@@ -109,12 +309,13 @@ export function playSound(type: string, weaponId: string | null = null) {
                 src.playbackRate.setValueAtTime(rate * pitchVariance, now);
                 
                 const customGain = globals.audioCtx.createGain();
-                
+                const gunOut = globals.audioCtx.gunInBus || globals.audioCtx.gunAutoBus || globals.audioCtx.masterOut;
+
                 // Randomly vary volume by +/- 10%
                 const volVariance = 0.9 + Math.random() * 0.2;
                 const finalVolume = vol * volVariance * state.settings.gunVolume;
                 
-                if (w.id === 'krm262') {
+                if (w.id === 'krm262' && !globals.weaponBuffs['krm262']) {
                     // Massive explosive 12-gauge shotgun blast with authoritative concussive impact
                     customGain.gain.setValueAtTime(finalVolume * 2.8, now);
                     customGain.gain.exponentialRampToValueAtTime(finalVolume * 1.2, now + 0.04);
@@ -197,7 +398,7 @@ export function playSound(type: string, weaponId: string | null = null) {
                     subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
                     
                     subOsc.connect(subGain);
-                    subGain.connect(globals.audioCtx.masterOut);
+                    subGain.connect(gunOut);
                     subOsc.start(now);
                     subOsc.stop(now + 0.13);
                 } else {
@@ -215,7 +416,7 @@ export function playSound(type: string, weaponId: string | null = null) {
 
                 const micFilter = globals.audioCtx.createBiquadFilter();
                 micFilter.type = 'lowpass';
-                if (w.id === 'krm262') {
+                if (w.id === 'krm262' && !globals.weaponBuffs['krm262']) {
                     micFilter.frequency.setValueAtTime(3200 + Math.random() * 400, now);
                     micFilter.Q.setValueAtTime(0.85, now);
                 } else if (w.id === 'uzi') {
@@ -236,7 +437,7 @@ export function playSound(type: string, weaponId: string | null = null) {
                     lastNode = panNode;
                 }
                 lastNode.connect(customGain);
-                customGain.connect(globals.audioCtx.masterOut);
+                customGain.connect(gunOut);
 
                 // Call of Duty style dynamic environmental echo effect disabled
                 if (false) {
@@ -278,15 +479,18 @@ export function playSound(type: string, weaponId: string | null = null) {
 
     const osc = globals.audioCtx.createOscillator();
     const gain = globals.audioCtx.createGain();
-    osc.connect(gain); gain.connect(globals.audioCtx.masterOut);
+    const outTarget = (type === 'shoot' || type === 'shoot_fast')
+        ? (globals.audioCtx.gunInBus || globals.audioCtx.gunAutoBus || globals.audioCtx.masterOut)
+        : globals.audioCtx.masterOut;
+    osc.connect(gain); gain.connect(outTarget);
 
     if (type === 'shoot') {
         osc.type = 'square'; osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
-        gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        gain.gain.setValueAtTime(0.1 * Math.max(0.5, state.settings.gunVolume * 2), now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
         osc.start(now); osc.stop(now + 0.1);
     } else if (type === 'shoot_fast') {
         osc.type = 'sawtooth'; osc.frequency.setValueAtTime(600, now); osc.frequency.exponentialRampToValueAtTime(200, now + 0.05);
-        gain.gain.setValueAtTime(0.05, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        gain.gain.setValueAtTime(0.05 * Math.max(0.5, state.settings.gunVolume * 2), now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
         osc.start(now); osc.stop(now + 0.05);
     } else if (type === 'hit') {
         osc.type = 'sawtooth'; osc.frequency.setValueAtTime(150, now); osc.frequency.exponentialRampToValueAtTime(50, now + 0.08);
@@ -339,7 +543,7 @@ export function playSound(type: string, weaponId: string | null = null) {
     }
 }
 
-export function playSpatialSound(type: string, origin: THREE.Vector3, weaponId: string | null = null) {
+export function playSpatialSound(type: string, origin: THREE.Vector3, weaponId: string | null = null, volumeMultiplier: number = 1.0) {
     if (!globals.audioCtx) return;
     const now = globals.audioCtx.currentTime;
 
@@ -405,42 +609,7 @@ export function playSpatialSound(type: string, origin: THREE.Vector3, weaponId: 
     if ((type === 'shoot' || type === 'shoot_fast') && weaponId) {
         const w = WEAPONS[weaponId] || SURVIVAL_WEAPONS[Object.keys(SURVIVAL_WEAPONS).find(k=>SURVIVAL_WEAPONS[k].id===weaponId)!];
         if (w && (w.cat !== 'special' || w.id === 'swarm_killer_ar' || w.id === 'krm262')) {
-            let bufferToUse = null;
-            let rate = 1.0;
-            let vol = 1.0;
-
-            if (w.id === 'krm262') {
-                bufferToUse = globals.buffGun || globals.buffSniper; rate = 0.72; vol = 4.2;
-            } else if (w.id === 'swarm_killer_ar') {
-                bufferToUse = globals.buffGun; rate = 1.7; vol = 0.33;
-            } else if (w.cat === 'sidearms') {
-                bufferToUse = globals.buffGun;
-                if (w.id === 'gs50') { rate = 1.25; vol = 1.2; } else { rate = 1.4; vol = 0.6; }
-            } else if (w.cat === 'smg') {
-                bufferToUse = globals.buffGun;
-                if (w.id === 'mac10') {
-                    rate = 1.45; vol = 0.64;
-                } else if (w.id === 'uzi') {
-                    rate = 0.85; vol = 5.8;
-                } else {
-                    rate = 1.35; vol = 0.8;
-                }
-            } else if (w.cat === 'ar' || w.cat === 'marksman' || w.cat === 'sniper') {
-                if (w.cat === 'sniper' || w.id === 'kar98k') {
-                    bufferToUse = globals.buffSniper;
-                    rate = 1.0;
-                    if (w.id === 'lw3_tundra') vol = 0.7;
-                } 
-                else if (w.id === 'sks') { bufferToUse = globals.buffSniper; rate = 0.85; vol = 0.6; } 
-                else if (w.id === 'grau556') { 
-                    bufferToUse = globals.buffSniper; rate = 1.1; vol = 0.33; 
-                } 
-                else if (w.id === 'odin') { bufferToUse = globals.buffGun; rate = 0.45; vol = 1.8; } 
-                else if (w.id === 'as_val') { bufferToUse = globals.buffGun; rate = 0.9; vol = 0.4; }
-                else if (w.id === 'm13') { bufferToUse = globals.buffGun; rate = 1.6; vol = 0.5; }
-                else if (w.id === 'swarm_killer_ar') { bufferToUse = globals.buffGun; rate = 1.15; vol = 0.15; }
-                else { bufferToUse = globals.buffGun; rate = 1.15; }
-            }
+            const { buffer: bufferToUse, rate, vol } = resolveWeaponAudio(w, true);
 
             if (bufferToUse) {
                 const src = globals.audioCtx.createBufferSource();
@@ -451,7 +620,7 @@ export function playSpatialSound(type: string, origin: THREE.Vector3, weaponId: 
 
                 const customGain = globals.audioCtx.createGain();
                 const volVariance = 0.9 + Math.random() * 0.2;
-                const finalVolume = vol * volVariance * state.settings.gunVolume * targetVolume;
+                const finalVolume = vol * volVariance * state.settings.gunVolume * targetVolume * volumeMultiplier;
                 customGain.gain.setValueAtTime(finalVolume, now);
 
                 const panNode = globals.audioCtx.createStereoPanner ? globals.audioCtx.createStereoPanner() : null;
@@ -524,7 +693,7 @@ export function playSpatialSound(type: string, origin: THREE.Vector3, weaponId: 
     }
     lastNode.connect(globals.audioCtx.masterOut || globals.audioCtx.destination);
 
-    const finalVolume = 0.05 * targetVolume;
+    const finalVolume = 0.05 * targetVolume * volumeMultiplier;
     if (type === 'shoot') {
         osc.type = 'square'; osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
         gain.gain.setValueAtTime(finalVolume, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);

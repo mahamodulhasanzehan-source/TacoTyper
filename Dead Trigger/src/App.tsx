@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { initGame } from './game/main';
+import { initGame, cleanupGame } from './game/main';
 import { state } from './game/state';
 import { initNetwork, broadcastTimeMode, sendChatMessage, myPlayerId } from './game/network';
-import { updateBrightness, toggleMenu, updateArmoryHighlights } from './game/ui/UIUtils';
+import { updateBrightness, toggleMenu } from './game/ui/UIUtils';
 import { WEAPONS } from './game/config/weapons';
 import { initAudio, decodeSounds } from './game/audio/AudioSys';
 import { getActiveWeaponId } from './game/Utils';
 import { buildWeaponMesh } from './game/weapons/WeaponBuilder';
 import { globals } from './game/globals';
 import { updateEnvironmentLighting } from './game/core/Engine';
+import { snapChunkRenderDistance } from './game/environment/VoxelBlocks';
 
 interface ChatMessage {
     id: string;
@@ -17,90 +18,114 @@ interface ChatMessage {
     timestamp: number;
 }
 
-export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
+interface AppProps {
+    onBackToHub?: () => void;
+}
+
+export default function App({ onBackToHub }: AppProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const chatInputRef = useRef<HTMLInputElement>(null);
     const inited = useRef(false);
-    const [started, setStarted] = useState(false);
+    const audioInited = useRef(false);
     const [timeMode, setTimeMode] = useState<'auto' | 'night' | 'day'>(state.settings.timeMode);
     
     const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [fadedMessageIds, setFadedMessageIds] = useState<Record<string, boolean>>({});
     const [chatInputOpen, setChatInputOpen] = useState(false);
     const [chatInputValue, setChatInputValue] = useState('');
-    const [performanceMode, setPerformanceMode] = useState(state.settings.disableRealisticGuns);
+    const [performanceMode, setPerformanceMode] = useState(state.settings.performanceMode);
+    const [chunkRenderDistance, setChunkRenderDistance] = useState(state.settings.chunkRenderDistance);
 
     useEffect(() => {
-        if (!inited.current && canvasRef.current) {
-            inited.current = true;
-            state.gameMode = 'tester'; // Instantly jump to arena
-            setStarted(true); // Ensure HUD shows
-            initGame(canvasRef.current);
-            initNetwork(); // Init multiplayer
-            populateArmory();
-            
-            // Register callback to update React component state when timeMode is changed via network
-            (globals as any).onTimeModeChanged = (mode: 'auto' | 'night' | 'day') => {
-                setTimeMode(mode);
+        const canvas = canvasRef.current;
+        if (!canvas || inited.current) return;
+        inited.current = true;
+        state.gameMode = 'tester';
+        initGame(canvas);
+        initNetwork();
+        populateArmory();
+
+        (globals as any).onTimeModeChanged = (mode: 'auto' | 'night' | 'day') => {
+            setTimeMode(mode);
+        };
+
+        (window as any).openGameChat = () => {
+            (window as any).isChatting = true;
+            setChatInputOpen(true);
+            document.exitPointerLock();
+        };
+
+        (globals as any).onChatMessage = (senderId: string, text: string) => {
+            const msgId = Math.random().toString(36).substring(2, 9);
+            const isMe = senderId === myPlayerId;
+            const formattedSender = isMe ? 'You' : `Player ${senderId.slice(0, 5)}`;
+
+            const newMsg: ChatMessage = {
+                id: msgId,
+                sender: formattedSender,
+                text: text,
+                timestamp: Date.now()
             };
 
-            // Setup openGameChat hook
-            (window as any).openGameChat = () => {
-                (window as any).isChatting = true;
-                setChatInputOpen(true);
-                document.exitPointerLock();
-            };
+            setChatMessages(prev => [...prev, newMsg]);
 
-            // Hook into custom websocket chat messages
-            (globals as any).onChatMessage = (senderId: string, text: string) => {
-                const msgId = Math.random().toString(36).substring(2, 9);
-                const isMe = senderId === myPlayerId;
-                const formattedSender = isMe ? 'You' : `Player ${senderId.slice(0, 5)}`;
-                
-                const newMsg: ChatMessage = {
-                    id: msgId,
-                    sender: formattedSender,
-                    text: text,
-                    timestamp: Date.now()
-                };
-
-                setChatMessages(prev => [...prev, newMsg]);
-
-                // Clear fade out for 7 seconds
-                setTimeout(() => {
-                    setFadedMessageIds(prev => ({ ...prev, [msgId]: true }));
-                }, 7000);
-            };
-
-            // 3 seconds fade out after joining game
             setTimeout(() => {
-                const help = document.querySelector('.controls-help');
-                const tip = document.querySelector('.controls-trigger-tip');
-                if (help && tip && !(window as any).controlsPinned) {
-                    help.classList.add('hidden');
-                    tip.classList.remove('hidden');
-                }
-            }, 3000);
+                setFadedMessageIds(prev => ({ ...prev, [msgId]: true }));
+            }, 7000);
+        };
 
-            // Allow pointer lock on click instead of through a dedicated screen
-            canvasRef.current.addEventListener('click', () => {
-                if (!started) {
-                    initAudio();
-                    decodeSounds();
-                }
-                if (!(window as any).isChatting) {
-                    document.body.requestPointerLock();
-                }
-            });
-        }
+        const helpTimeout = setTimeout(() => {
+            const help = document.querySelector('.controls-help');
+            const tip = document.querySelector('.controls-trigger-tip');
+            if (help && tip && !(window as any).controlsPinned) {
+                help.classList.add('hidden');
+                tip.classList.remove('hidden');
+            }
+        }, 3000);
+
+        const handleCanvasClick = () => {
+            if (!audioInited.current) {
+                audioInited.current = true;
+                initAudio();
+                decodeSounds();
+            }
+            if (!(window as any).isChatting) {
+                document.body.requestPointerLock();
+            }
+        };
+
+        canvas.addEventListener('click', handleCanvasClick);
 
         return () => {
-            if (document.pointerLockElement) {
-                document.exitPointerLock();
-            }
-            state.paused = true;
+            clearTimeout(helpTimeout);
+            canvas.removeEventListener('click', handleCanvasClick);
+            (window as any).openGameChat = undefined;
+            (window as any).isChatting = false;
+            (globals as any).onTimeModeChanged = undefined;
+            (globals as any).onChatMessage = undefined;
+            cleanupGame();
+            inited.current = false;
         };
-    }, [started]);
+    }, []);
+
+    const handleResumeGame = () => {
+        if (!audioInited.current) {
+            audioInited.current = true;
+            initAudio();
+            decodeSounds();
+        }
+        state.paused = false;
+        const startScreen = document.getElementById('startScreen');
+        if (startScreen) startScreen.style.display = 'none';
+        try {
+            document.body.requestPointerLock();
+        } catch {}
+    };
+
+    const handleExitToHub = () => {
+        cleanupGame();
+        onBackToHub?.();
+    };
 
     useEffect(() => {
         if (chatInputOpen && chatInputRef.current) {
@@ -139,6 +164,9 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
             sniper: document.getElementById('col-sniper'), 
             special: document.getElementById('col-special') 
         };
+        Object.values(cols).forEach(col => {
+            if (col) col.querySelectorAll('.weapon-btn').forEach(el => el.remove());
+        });
         const weaponsArr = Object.values(WEAPONS).map(w => {
             let rpm = 0, dmg = 0;
             if (w.modes) { 
@@ -157,12 +185,26 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
         });
 
         weaponsArr.forEach(w => {
-            if(cols[w.cat]) {
+            if (cols[w.cat]) {
                 const btn = document.createElement('div'); 
                 btn.className = 'weapon-btn'; 
                 btn.dataset.id = w.id; 
-                const dpsText = w.dps > 10000 ? 'INF' : w.dps.toFixed(0);
-                btn.innerHTML = `<span class="weapon-btn-name">${w.name}</span><span class="weapon-btn-stats">DMG: ${w.displayDmg} | RPM: ${w.displayRpm} | DPS: ${dpsText}</span>`;
+                const dpsText = w.dps > 10000 ? 'MAX' : Math.round(w.dps).toString();
+                const minDmg = w.displayDmg > 99999 ? 'MAX' : (w.displayDmg * 0.8).toFixed(1).replace(/\.0$/, '');
+                const maxDmg = w.displayDmg > 99999 ? 'MAX' : (w.displayDmg * 1.2).toFixed(1).replace(/\.0$/, '');
+                const dmgDisplay = minDmg === 'MAX' ? 'MAX' : `${minDmg}–${maxDmg}`;
+                
+                btn.innerHTML = `
+                    <div class="weapon-btn-header">
+                        <span class="weapon-btn-name">${w.name}</span>
+                        <span class="weapon-equipped-tag">Equipped</span>
+                    </div>
+                    <div class="weapon-stat-grid">
+                        <div class="stat-item"><span class="stat-label">DMG</span><span class="stat-value text-red">${dmgDisplay}</span></div>
+                        <div class="stat-item"><span class="stat-label">RPM</span><span class="stat-value text-orange">${w.displayRpm}</span></div>
+                        <div class="stat-item"><span class="stat-label">DPS</span><span class="stat-value text-green">${dpsText}</span></div>
+                    </div>
+                `;
                 btn.onclick = () => {
                     if (w.cat === 'sidearms') { state.player.secondary = w.id; state.player.activeSlot = 2; } 
                     else { state.player.primary = w.id; state.player.activeSlot = 1; }
@@ -271,6 +313,17 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
                         <div id="hudPlayerHealthBar" style={{ width: '100%', height: '100%', background: 'linear-gradient(90deg, #39ff14, #1b8a0a)', transition: 'width 0.2s ease-out' }}></div>
                     </div>
                 </div>
+                <div className="hud-panel" id="hudArmoryCompassPanel" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '135px', marginTop: '2px', paddingTop: '3px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+                        <div style={{ width: '20px', height: '20px', borderRadius: '50%', border: '1px solid rgba(0, 229, 255, 0.45)', background: 'rgba(0, 229, 255, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <svg id="armoryCompassArrow" width="12" height="12" viewBox="0 0 12 12" style={{ display: 'block', transition: 'transform 0.05s linear' }}>
+                                <polygon points="6,1 9.5,10 6,8 2.5,10" fill="#00e5ff" />
+                            </svg>
+                        </div>
+                        <span style={{ fontSize: '0.6rem', color: '#00e5ff', fontWeight: 'bold', fontFamily: 'monospace', letterSpacing: '0.5px' }}>ARMORY</span>
+                    </div>
+                    <span id="armoryCompassDist" style={{ fontSize: '0.68rem', color: '#00e5ff', fontWeight: 'bold', fontFamily: 'monospace' }}>0m</span>
+                </div>
                 <div className="hud-panel">
                     <span className="hud-text-large" id="hudWeaponName" style={{ fontSize: '0.78rem' }}>M1911 Pistol</span>
                 </div>
@@ -279,6 +332,25 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
                     <span className="hud-text-large" id="hudZombieCount" style={{ fontSize: '0.8rem' }}>0</span>
                 </div>
             </div>
+
+            <div id="hudChargeIndicator" style={{
+                display: 'none',
+                position: 'fixed',
+                bottom: '92px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                padding: '4px 12px',
+                background: 'rgba(6, 12, 18, 0.82)',
+                border: '1px solid rgba(0, 229, 255, 0.55)',
+                borderRadius: '3px',
+                color: '#00e5ff',
+                fontFamily: 'monospace',
+                fontSize: '0.8rem',
+                fontWeight: 'bold',
+                letterSpacing: '0.8px',
+                pointerEvents: 'none',
+                zIndex: 90
+            }}></div>
 
             <div className="interaction-prompt" id="interactionPrompt">Press [F] to Open Armory</div>
 
@@ -317,10 +389,11 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
 
             <div className="controls-help">
                 [W,A,S,D]: Move | [SPACE]: Jump | [SHIFT]: Run<br/>
+                [E+SPACE]: Super Jump | [E+SHIFT]: Super Dash<br/>
                 [C]: Slide | [SCROLL WHEEL]: Swap Weapons<br/>
                 [LEFT CLICK]: Shoot | [RIGHT CLICK]: ADS (Aim)<br/>
                 [B]: Toggle Fire Mode | [F]: Armory |[P]: Settings Menu<br/>
-                [T]: Toggle Spawns | [ESC]: Pause
+                [T]: Toggle Spawns | [ESC]: Unlock Cursor / Pause
             </div>
 
             <div 
@@ -340,80 +413,24 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
             </div>
 
             {/* Modals */}
-            <div 
-                className="modal-overlay" 
-                id="shopModal"
-                style={{
-                    display: 'none',
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    width: '100vw',
-                    height: '100vh',
-                    zIndex: 99999,
-                    opacity: 1,
-                    pointerEvents: 'auto',
-                    backgroundColor: 'rgba(4, 5, 4, 0.88)',
-                    backdropFilter: 'blur(8px)',
-                    justifyContent: 'center',
-                    alignItems: 'center'
-                }}
-            >
-                <div className="modal-window">
-                    <div className="modal-header" style={{ color: '#ff2525', textShadow: '0 0 15px rgba(255, 37, 37, 0.45)', borderBottom: '1px solid rgba(170, 0, 0, 0.3)' }}>☣️ BATTLEFIELD ARMORY</div>
+            <div className="modal-overlay" id="shopModal">
+                <div className="modal-window armory-window">
+                    <div className="armory-topbar">
+                        <div className="armory-title-text">Armory</div>
+                        <button className="armory-close-btn" onClick={() => toggleMenu(null)} aria-label="Close Armory">✕</button>
+                    </div>
                     <div className="armory-layout">
-                        <div className="armory-column" id="col-sidearms"><div className="column-title">Sidearms (Slot 2)</div></div>
+                        <div className="armory-column" id="col-sidearms"><div className="column-title">Sidearms</div></div>
                         <div className="armory-column" id="col-smg"><div className="column-title">SMGs</div></div>
-                        <div className="armory-column" id="col-ar"><div className="column-title">Assault Rifles</div></div>
+                        <div className="armory-column" id="col-ar"><div className="column-title">Rifles</div></div>
                         <div className="armory-column" id="col-marksman"><div className="column-title">Marksman</div></div>
                         <div className="armory-column" id="col-sniper"><div className="column-title">Snipers</div></div>
                         <div className="armory-column" id="col-special"><div className="column-title">Special</div></div>
                     </div>
-                    <div style={{ textAlign: 'center', color: '#7d8a83', fontFamily: 'Special Elite', marginTop: '10px' }}>[ SELECT WEAPON TO EQUIP • PRESS ESC OR F TO CLOSE ]</div>
-                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '12px' }}>
-                        <button
-                            type="button"
-                            onClick={() => toggleMenu(null)}
-                            style={{
-                                padding: '10px 28px',
-                                background: 'linear-gradient(135deg, rgba(35, 10, 10, 0.95), rgba(15, 5, 5, 0.98))',
-                                border: '1px solid rgba(255, 37, 37, 0.7)',
-                                borderRadius: '4px',
-                                color: '#ff7777',
-                                fontFamily: 'Orbitron, sans-serif',
-                                fontSize: '0.85rem',
-                                fontWeight: 700,
-                                letterSpacing: '2px',
-                                cursor: 'pointer',
-                                textTransform: 'uppercase',
-                                boxShadow: '0 0 15px rgba(255, 37, 37, 0.25)'
-                            }}
-                        >
-                            CLOSE ARMORY [ESC]
-                        </button>
-                    </div>
                 </div>
             </div>
 
-            <div 
-                className="modal-overlay" 
-                id="probModal"
-                style={{
-                    display: 'none',
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    width: '100vw',
-                    height: '100vh',
-                    zIndex: 99999,
-                    opacity: 1,
-                    pointerEvents: 'auto',
-                    backgroundColor: 'rgba(4, 5, 4, 0.88)',
-                    backdropFilter: 'blur(8px)',
-                    justifyContent: 'center',
-                    alignItems: 'center'
-                }}
-            >
+            <div className="modal-overlay" id="probModal">
                 <div className="modal-window" style={{ width: '500px', height: 'auto' }}>
                     <div className="modal-header" style={{ color: '#39ff14', textShadow: '0 0 15px rgba(57, 255, 20, 0.4)', borderBottom: '1px solid rgba(57,255,20,0.2)' }}>⚙️ BIOMETRIC INTEGRATION</div>
                     
@@ -421,12 +438,12 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
                         
                         <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
                             <label style={{ color: '#fff', fontWeight: 'bold', whiteSpace: 'nowrap', width: '170px', fontFamily: 'Bebas Neue', letterSpacing: '1px', fontSize: '1.2rem' }}>Spawn Chance:</label>
-                            <input type="range" id="probSlider" min="0" max="100" defaultValue="10" style={{ flexGrow: 1, cursor: 'pointer' }} onChange={(e) => {
+                            <input type="range" id="probSlider" min="0" max="100" defaultValue="30" style={{ flexGrow: 1, cursor: 'pointer' }} onChange={(e) => {
                                 state.gameplay.prob = parseInt(e.target.value) / 100;
                                 const d = document.getElementById('probValueDisplay');
                                 if (d) d.innerText = e.target.value + "%";
                              }} />
-                            <span id="probValueDisplay" style={{ color: 'var(--neon-accent)', fontWeight: 'bold', width: '50px', textAlign: 'right', fontFamily: 'Orbitron' }}>10%</span>
+                            <span id="probValueDisplay" style={{ color: 'var(--neon-accent)', fontWeight: 'bold', width: '50px', textAlign: 'right', fontFamily: 'Orbitron' }}>30%</span>
                         </div>
  
                         <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
@@ -483,6 +500,30 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                            <label style={{ color: '#fff', fontWeight: 'bold', whiteSpace: 'nowrap', width: '170px', fontFamily: 'Bebas Neue', letterSpacing: '1px', fontSize: '1.2rem' }}>Chunk Distance:</label>
+                            <input
+                                type="range"
+                                id="chunkDistSlider"
+                                min="2"
+                                max="64"
+                                step="2"
+                                value={chunkRenderDistance}
+                                style={{ flexGrow: 1, cursor: 'pointer' }}
+                                onChange={(e) => {
+                                    const val = snapChunkRenderDistance(parseInt(e.target.value, 10));
+                                    setChunkRenderDistance(val);
+                                    state.settings.chunkRenderDistance = val;
+                                    if (globals.chunkWorld && globals.yawObj) {
+                                        globals.chunkWorld.update(globals.yawObj.position.x, globals.yawObj.position.z, val, false);
+                                    }
+                                }}
+                            />
+                            <span id="chunkDistDisplay" style={{ color: 'var(--neon-accent)', fontWeight: 'bold', width: '68px', whiteSpace: 'nowrap', textAlign: 'right', fontFamily: 'Orbitron' }}>
+                                {chunkRenderDistance} ch
+                            </span>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
                             <label style={{ color: '#fff', fontWeight: 'bold', whiteSpace: 'nowrap', width: '170px', fontFamily: 'Bebas Neue', letterSpacing: '1px', fontSize: '1.2rem' }}>Performance:</label>
                             <label style={{ position: 'relative', display: 'inline-block', width: '60px', height: '30px' }}>
                                 <input 
@@ -491,12 +532,17 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
                                     onChange={(e) => {
                                         const newVal = e.target.checked;
                                         setPerformanceMode(newVal);
-                                        state.settings.disableRealisticGuns = newVal;
-                                        buildWeaponMesh(getActiveWeaponId());
-                                        if (globals.renderer) {
-                                            globals.renderer.setPixelRatio(newVal ? 1.0 : window.devicePixelRatio);
-                                            globals.renderer.setSize(window.innerWidth, window.innerHeight);
+                                        state.settings.performanceMode = newVal;
+                                        if (newVal && globals.scene) {
+                                            for (let i = state.entities.trails.length - 1; i >= 0; i--) {
+                                                const t = state.entities.trails[i];
+                                                if (t?.mesh) globals.scene.remove(t.mesh);
+                                            }
+                                            state.entities.trails = [];
                                         }
+                                        state.entities.bullets.forEach((b) => {
+                                            if (b?.mesh) b.mesh.visible = !newVal;
+                                        });
                                         updateEnvironmentLighting();
                                     }} 
                                     style={{ opacity: 0, width: 0, height: 0 }} 
@@ -556,194 +602,44 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
                 </div>
             </div>
  
-            <div 
-                className="modal-overlay" 
-                id="brightModal"
-                style={{
-                    display: 'none',
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    width: '100vw',
-                    height: '100vh',
-                    zIndex: 99999,
-                    opacity: 1,
-                    pointerEvents: 'auto',
-                    backgroundColor: 'rgba(4, 5, 4, 0.88)',
-                    backdropFilter: 'blur(8px)',
-                    justifyContent: 'center',
-                    alignItems: 'center'
-                }}
-            >
+            <div className="modal-overlay" id="brightModal">
                 <div className="modal-window" style={{ width: '500px', height: 'auto' }}>
                     <div className="modal-header" style={{ color: '#ff6a00', textShadow: '0 0 15px rgba(255, 106, 0, 0.4)', borderBottom: '1px solid rgba(255,106,0,0.2)' }}>🖥️ VIDEO DECK TUNER</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '20px', padding: '25px', background: 'rgba(15, 10, 5, 0.85)', border: '1px solid rgba(255, 106, 0, 0.15)', borderRadius: '6px' }}>
-                        <label style={{ color: '#fff', fontWeight: 'bold', whiteSpace: 'nowrap', fontFamily: 'Bebas Neue', letterSpacing: '1px', fontSize: '1.2rem' }}>Brightness:</label>
-                        <input type="range" id="brightSlider" min="0" max="100" defaultValue="40" style={{ flexGrow: 1, cursor: 'pointer' }} onChange={(e) => {
-                             const d = document.getElementById('brightValueDisplay');
-                             if (d) d.innerText = e.target.value + "%";
-                             updateBrightness();
-                         }} />
-                        <span id="brightValueDisplay" style={{ color: 'var(--neon-accent)', fontWeight: 'bold', width: '50px', textAlign: 'right', fontFamily: 'Orbitron' }}>40%</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '15px', padding: '25px', background: 'rgba(15, 10, 5, 0.85)', border: '1px solid rgba(255, 106, 0, 0.15)', borderRadius: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                            <label style={{ color: '#fff', fontWeight: 'bold', whiteSpace: 'nowrap', width: '170px', fontFamily: 'Bebas Neue', letterSpacing: '1px', fontSize: '1.2rem' }}>Brightness:</label>
+                            <input type="range" id="brightSlider" min="0" max="100" defaultValue="40" style={{ flexGrow: 1, cursor: 'pointer' }} onChange={(e) => {
+                                 const d = document.getElementById('brightValueDisplay');
+                                 if (d) d.innerText = e.target.value + "%";
+                                 updateBrightness();
+                             }} />
+                            <span id="brightValueDisplay" style={{ color: 'var(--neon-accent)', fontWeight: 'bold', width: '50px', textAlign: 'right', fontFamily: 'Orbitron' }}>40%</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+                            <label style={{ color: '#fff', fontWeight: 'bold', whiteSpace: 'nowrap', width: '170px', fontFamily: 'Bebas Neue', letterSpacing: '1px', fontSize: '1.2rem' }}>Chunk Distance:</label>
+                            <input
+                                type="range"
+                                id="brightChunkDistSlider"
+                                min="2"
+                                max="64"
+                                step="2"
+                                value={chunkRenderDistance}
+                                style={{ flexGrow: 1, cursor: 'pointer' }}
+                                onChange={(e) => {
+                                    const val = snapChunkRenderDistance(parseInt(e.target.value, 10));
+                                    setChunkRenderDistance(val);
+                                    state.settings.chunkRenderDistance = val;
+                                    if (globals.chunkWorld && globals.yawObj) {
+                                        globals.chunkWorld.update(globals.yawObj.position.x, globals.yawObj.position.z, val, false);
+                                    }
+                                }}
+                            />
+                            <span id="brightChunkDistDisplay" style={{ color: 'var(--neon-accent)', fontWeight: 'bold', width: '68px', whiteSpace: 'nowrap', textAlign: 'right', fontFamily: 'Orbitron' }}>
+                                {chunkRenderDistance} ch
+                            </span>
+                        </div>
                     </div>
                     <div style={{ textAlign: 'center', color: '#7d8a83', fontFamily: 'Special Elite', marginTop: '10px' }}>[ CLOSE DIALOG - ESC OR P ]</div>
-                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '10px' }}>
-                        <button
-                            type="button"
-                            onClick={() => toggleMenu(null)}
-                            style={{
-                                padding: '8px 24px',
-                                background: 'rgba(25, 20, 15, 0.9)',
-                                border: '1px solid rgba(255, 106, 0, 0.6)',
-                                borderRadius: '4px',
-                                color: '#ff6a00',
-                                fontFamily: 'Orbitron, sans-serif',
-                                fontSize: '0.8rem',
-                                fontWeight: 700,
-                                letterSpacing: '1.5px',
-                                cursor: 'pointer',
-                                textTransform: 'uppercase'
-                            }}
-                        >
-                            CLOSE TUNER [ESC]
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Pause / Suspension Screen Overlay (Triggered by ESC) */}
-            <div 
-                id="startScreen" 
-                className="modal-overlay animate-fade-in" 
-                style={{ 
-                    display: 'none',
-                    position: 'fixed',
-                    top: 0,
-                    left: 0,
-                    width: '100vw',
-                    height: '100vh',
-                    backgroundColor: 'rgba(5, 7, 5, 0.94)',
-                    backdropFilter: 'blur(8px)',
-                    zIndex: 99999,
-                    opacity: 1,
-                    pointerEvents: 'auto',
-                    flexDirection: 'column',
-                    justifyContent: 'center',
-                    alignItems: 'center'
-                }}
-            >
-                <div style={{
-                    background: 'rgba(12, 16, 12, 0.98)',
-                    border: '2px solid rgba(255, 37, 37, 0.6)',
-                    boxShadow: '0 0 35px rgba(255, 37, 37, 0.35)',
-                    borderRadius: '8px',
-                    padding: '40px 35px',
-                    width: '90%',
-                    maxWidth: '440px',
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center'
-                }}>
-                    <div style={{
-                        color: '#ff2525',
-                        fontFamily: 'Orbitron, sans-serif',
-                        fontSize: '1.9rem',
-                        fontWeight: 900,
-                        letterSpacing: '3px',
-                        textTransform: 'uppercase',
-                        textShadow: '0 0 20px rgba(255, 37, 37, 0.7)',
-                        marginBottom: '8px'
-                    }}>
-                        PAUSED
-                    </div>
-                    
-                    <p style={{
-                        color: '#8a9b8f',
-                        fontFamily: "'Special Elite', monospace",
-                        fontSize: '0.95rem',
-                        marginBottom: '30px'
-                    }}>
-                        Combat simulation suspended
-                    </p>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', width: '100%' }}>
-                        <button
-                            id="startBtn"
-                            type="button"
-                            onClick={() => {
-                                const startScreen = document.getElementById('startScreen');
-                                if (startScreen) startScreen.style.display = 'none';
-                                state.paused = false;
-                                document.body.requestPointerLock();
-                            }}
-                            style={{
-                                padding: '14px 24px',
-                                background: 'linear-gradient(135deg, #ff2525 0%, #a00000 100%)',
-                                border: '2px solid rgba(255, 37, 37, 0.8)',
-                                borderRadius: '4px',
-                                color: '#ffffff',
-                                fontFamily: 'Orbitron, sans-serif',
-                                fontWeight: 800,
-                                fontSize: '0.95rem',
-                                letterSpacing: '2px',
-                                textTransform: 'uppercase',
-                                cursor: 'pointer',
-                                boxShadow: '0 0 15px rgba(255, 37, 37, 0.35)',
-                                transition: 'all 0.2s ease-out'
-                            }}
-                            onMouseEnter={(e) => {
-                                e.currentTarget.style.boxShadow = '0 0 25px rgba(255, 37, 37, 0.7)';
-                                e.currentTarget.style.transform = 'scale(1.02)';
-                            }}
-                            onMouseLeave={(e) => {
-                                e.currentTarget.style.boxShadow = '0 0 15px rgba(255, 37, 37, 0.35)';
-                                e.currentTarget.style.transform = 'none';
-                            }}
-                        >
-                            RESUME DEPLOYMENT
-                        </button>
-
-                        <button
-                            id="exitBtn"
-                            onClick={() => {
-                                if (document.pointerLockElement) {
-                                    document.exitPointerLock();
-                                }
-                                if (onBackToHub) {
-                                    onBackToHub();
-                                }
-                            }}
-                            style={{
-                                padding: '14px 24px',
-                                background: 'rgba(25, 30, 25, 0.85)',
-                                border: '2px solid rgba(120, 140, 120, 0.4)',
-                                borderRadius: '4px',
-                                color: '#e0e5e0',
-                                fontFamily: 'Orbitron, sans-serif',
-                                fontWeight: 700,
-                                fontSize: '0.9rem',
-                                letterSpacing: '2px',
-                                textTransform: 'uppercase',
-                                cursor: 'pointer',
-                                transition: 'all 0.2s ease-out'
-                            }}
-                            onMouseEnter={(e) => {
-                                e.currentTarget.style.borderColor = '#ff2525';
-                                e.currentTarget.style.color = '#ff2525';
-                                e.currentTarget.style.boxShadow = '0 0 15px rgba(255, 37, 37, 0.3)';
-                                e.currentTarget.style.transform = 'scale(1.02)';
-                            }}
-                            onMouseLeave={(e) => {
-                                e.currentTarget.style.borderColor = 'rgba(120, 140, 120, 0.4)';
-                                e.currentTarget.style.color = '#e0e5e0';
-                                e.currentTarget.style.boxShadow = 'none';
-                                e.currentTarget.style.transform = 'none';
-                            }}
-                        >
-                            ◀ BACK TO HOME PAGE
-                        </button>
-                    </div>
                 </div>
             </div>
 
@@ -791,72 +687,53 @@ export default function App({ onBackToHub }: { onBackToHub?: () => void }) {
                     RESPAWNING IN 3...
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center' }}>
-                    <button
-                        onClick={() => {
-                            if ((globals as any).respawnPlayer) {
-                                (globals as any).respawnPlayer();
-                            }
-                        }}
-                        style={{
-                            padding: '12px 34px',
-                            background: 'linear-gradient(135deg, #ff2525 0%, #a00000 100%)',
-                            border: '2px solid rgba(255, 37, 37, 0.6)',
-                            borderRadius: '4px',
-                            color: 'white',
-                            fontFamily: 'Orbitron, sans-serif',
-                            fontWeight: 'bold',
-                            fontSize: '1rem',
-                            letterSpacing: '2px',
-                            cursor: 'pointer',
-                            boxShadow: '0 0 15px rgba(255, 37, 37, 0.35)',
-                            transition: 'all 0.2s ease-out'
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.boxShadow = '0 0 25px rgba(255, 37, 37, 0.7)';
-                            e.currentTarget.style.transform = 'scale(1.05)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.boxShadow = '0 0 15px rgba(255, 37, 37, 0.35)';
-                            e.currentTarget.style.transform = 'none';
-                        }}
-                    >
-                        RESPAWN PROTOCOL
-                    </button>
+                <button
+                    onClick={() => {
+                        if ((globals as any).respawnPlayer) {
+                            (globals as any).respawnPlayer();
+                        }
+                    }}
+                    style={{
+                        padding: '12px 34px',
+                        background: 'linear-gradient(135deg, #ff2525 0%, #a00000 100%)',
+                        border: '2px solid rgba(255, 37, 37, 0.6)',
+                        borderRadius: '4px',
+                        color: 'white',
+                        fontFamily: 'Orbitron, sans-serif',
+                        fontWeight: 'bold',
+                        fontSize: '1rem',
+                        letterSpacing: '2px',
+                        cursor: 'pointer',
+                        boxShadow: '0 0 15px rgba(255, 37, 37, 0.35)',
+                        transition: 'all 0.2s ease-out'
+                    }}
+                    onMouseEnter={(e) => {
+                        e.currentTarget.style.boxShadow = '0 0 25px rgba(255, 37, 37, 0.7)';
+                        e.currentTarget.style.transform = 'scale(1.05)';
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.boxShadow = '0 0 15px rgba(255, 37, 37, 0.35)';
+                        e.currentTarget.style.transform = 'none';
+                    }}
+                >
+                    RESPAWN PROTOCOL
+                </button>
+            </div>
 
-                    <button
-                        onClick={() => {
-                            if (document.pointerLockElement) {
-                                document.exitPointerLock();
-                            }
-                            if (onBackToHub) {
-                                onBackToHub();
-                            }
-                        }}
-                        style={{
-                            padding: '10px 28px',
-                            background: 'rgba(25, 30, 25, 0.85)',
-                            border: '1px solid rgba(255, 255, 255, 0.3)',
-                            borderRadius: '4px',
-                            color: '#ccc',
-                            fontFamily: 'Orbitron, sans-serif',
-                            fontSize: '0.85rem',
-                            letterSpacing: '1px',
-                            cursor: 'pointer',
-                            transition: 'all 0.2s ease-out'
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.borderColor = '#ff2525';
-                            e.currentTarget.style.color = '#ff2525';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.3)';
-                            e.currentTarget.style.color = '#ccc';
-                        }}
-                    >
-                        ◀ BACK TO HOME PAGE
+            <div id="startScreen">
+                <div className="hazard-border" style={{ maxWidth: '520px' }}></div>
+                <h1 className="title-glow">⚠️ SURVIVAL SUSPENDED ⚠️</h1>
+                <p style={{ color: '#a4b2a4', fontSize: '1.15rem', marginTop: '6px', letterSpacing: '1px', fontFamily: 'Special Elite' }}>
+                    Hostile threat progression frozen
+                </p>
+                <button id="startBtn" className="start-btn" onClick={handleResumeGame}>
+                    RESUME DEPLOYMENT
+                </button>
+                {onBackToHub && (
+                    <button id="exitBtn" className="exit-btn" onClick={handleExitToHub}>
+                        BACK TO HOME
                     </button>
-                </div>
+                )}
             </div>
 
         </>

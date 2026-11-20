@@ -52,12 +52,8 @@ export function spawnSurvivalZombies(zombieData: Record<string, number> | null) 
             const zData = SURVIVAL_ZOMBIES[type] || ZOMBIES[type] || SURVIVAL_ZOMBIES.NormalZombie;
             const angle = Math.random() * Math.PI * 2;
             const dist = 28 + Math.random() * 22;
-            let px = globals.yawObj.position.x + Math.cos(angle) * dist;
-            let pz = globals.yawObj.position.z + Math.sin(angle) * dist;
-
-            // Strictly clamp zombie spawns to inside the arena floor boundaries
-            px = Math.max(-96, Math.min(96, px));
-            pz = Math.max(-96, Math.min(96, pz));
+            const px = globals.yawObj.position.x + Math.cos(angle) * dist;
+            const pz = globals.yawObj.position.z + Math.sin(angle) * dist;
 
             createZombieMesh(zData, type, px, pz, true);
         }
@@ -69,14 +65,12 @@ function createZombieMesh(zData: ZombieStats, type: string, px: number, pz: numb
     const mesh = modelResult.mesh;
     const archetype = modelResult.archetype || zData.archetype || 'walker';
 
-    // Start slightly subterranean for the rising spawn animation
-    const targetY = 0;
+    const targetY = globals.chunkWorld ? globals.chunkWorld.getTopYAt(px, pz) : 0;
     mesh.position.set(px, targetY - 1.6, pz);
     globals.scene.add(mesh);
 
-    // Spawn rupture effects
-    createParticles(new THREE.Vector3(px, 0.1, pz), 0x3d2817, 10);
-    createParticles(new THREE.Vector3(px, 0.1, pz), 0x111111, 6);
+    createParticles(new THREE.Vector3(px, targetY + 0.1, pz), 0x3d2817, 10);
+    createParticles(new THREE.Vector3(px, targetY + 0.1, pz), 0x111111, 6);
     playSound('zombie_rise');
 
     let hpGroup: THREE.Group | undefined;
@@ -122,8 +116,10 @@ function createZombieMesh(zData: ZombieStats, type: string, px: number, pz: numb
         eyeMaterials: modelResult.eyeMaterials,
         pulsingMeshes: modelResult.pulsingMeshes,
         animTime: Math.random() * 10,
-        spawnProgress: 0.0, // Rising spawn interpolation
-        targetY: 0,
+        spawnProgress: 0.0,
+        targetY,
+        vy: 0,
+        lastJumpTime: 0,
         userData: {
             lastHitTime: 0,
             dmg: zData.dmg || (archetype === 'brute' ? 35 : archetype === 'screamer' ? 22 : archetype === 'runner' ? 16 : 12),
@@ -173,7 +169,8 @@ export function spawnSyncedZombie(id: string, type: string, px: number, pz: numb
     const mesh = modelResult.mesh;
     const archetype = modelResult.archetype || zData.archetype || 'walker';
 
-    mesh.position.set(px, 0, pz);
+    const targetY = globals.chunkWorld ? globals.chunkWorld.getTopYAt(px, pz) : 0;
+    mesh.position.set(px, targetY, pz);
     globals.scene.add(mesh);
 
     const barWidth = 1.2 * (zData.scale || 1.0);
@@ -214,7 +211,9 @@ export function spawnSyncedZombie(id: string, type: string, px: number, pz: numb
         pulsingMeshes: modelResult.pulsingMeshes,
         animTime: Math.random() * 10,
         spawnProgress: 1.0,
-        targetY: 0,
+        targetY,
+        vy: 0,
+        lastJumpTime: 0,
         userData: {
             lastHitTime: 0,
             dmg: zData.dmg || 15,

@@ -30,27 +30,27 @@ export interface SurvivalWeaponStats extends WeaponStats {
 }
 
 export const WEAPONS: Record<string, WeaponStats> = {
-    pistol: { id: 'pistol', cat: 'sidearms', name: "M1911 Pistol", type: 'semi', rpm: 240, damage: 12, pierce: 1, speed: 100, color: "#aaddff", modelUrl: '/models/M1911.glb' },
-    gs50: { id: 'gs50', cat: 'sidearms', name: ".50 GS (Deagle)", type: 'semi', rpm: 180, damage: 25, pierce: 3, hitscan: true, color: "#e0e0e0", modelUrl: '/models/50. GS.glb' },
-    smg: { id: 'smg', cat: 'smg', name: "MP5 Submachine", type: 'auto', rpm: 780, damage: 8, pierce: 1, speed: 100, color: "#aaffaa", modelUrl: '/models/MP5.glb' },
-    uzi: { id: 'uzi', cat: 'smg', name: "UZI", type: 'auto', rpm: 520, damage: 19.44, pierce: 1, speed: 120, color: "#8899aa", modelUrl: '/models/Uzi.glb' },
+    pistol: { id: 'pistol', cat: 'sidearms', name: "M1911 Pistol", type: 'semi', rpm: 240, damage: 60, pierce: 1, speed: 100, color: "#aaddff", modelUrl: '/models/M1911.glb' },
+    gs50: { id: 'gs50', cat: 'sidearms', name: ".50 GS (Deagle)", type: 'semi', rpm: 180, damage: 125, pierce: 3, hitscan: true, color: "#e0e0e0", modelUrl: '/models/50. GS.glb' },
+    smg: { id: 'smg', cat: 'smg', name: "MP5 Submachine", type: 'auto', rpm: 780, damage: 16, pierce: 1, speed: 100, color: "#aaffaa", modelUrl: '/models/MP5.glb' },
+    uzi: { id: 'uzi', cat: 'smg', name: "UZI", type: 'auto', rpm: 520, damage: 38.88, pierce: 1, speed: 120, color: "#8899aa", modelUrl: '/models/Uzi.glb' },
     vector_smg: { id: 'vector_smg', cat: 'smg', name: "FENNEC", type: 'auto', rpm: 2400, damage: 11, pierce: 1, speed: 100, color: "#eeeeee", modelUrl: '/models/Fennec.glb' }, 
-    mac10: { id: 'mac10', cat: 'smg', name: "MAC-10", type: 'auto', rpm: 1404, damage: 6, pierce: 1, speed: 100, color: "#cccccc", modelUrl: '/models/Mac-10.glb' }, 
-    as_val: { id: 'as_val', cat: 'ar', name: "AS VAL", type: 'auto', rpm: 858, damage: 11.33, pierce: 2, speed: 150, color: "#ffccaa", modelUrl: '/models/AS VAL.glb' },
-    ak47: { id: 'ak47', cat: 'ar', name: "AK-47", type: 'auto', rpm: 600, damage: 18, pierce: 3, speed: 160, color: "#d87f3d", modelUrl: '/models/AK47.glb' },
-    m13: { id: 'm13', cat: 'ar', name: "M13", type: 'auto', rpm: 1500, damage: 8.8, pierce: 4, speed: 200, color: "#c2b280", modelUrl: '/models/M13.glb' },
-    fal: { id: 'fal', cat: 'ar', name: "FAL", type: 'auto', rpm: 260, damage: 45.23, pierce: 2, speed: 150, color: "#bbbbaa", modelUrl: '/models/FAL.glb' },
+    mac10: { id: 'mac10', cat: 'smg', name: "MAC-10", type: 'auto', rpm: 1404, damage: 12, pierce: 1, speed: 100, color: "#cccccc", modelUrl: '/models/Mac-10.glb' }, 
+    as_val: { id: 'as_val', cat: 'ar', name: "AS VAL", type: 'auto', rpm: 858, damage: 13.596, pierce: 2, speed: 150, color: "#ffccaa", modelUrl: '/models/AS VAL.glb' },
+    ak47: { id: 'ak47', cat: 'ar', name: "AK-47", type: 'auto', rpm: 600, damage: 21.6, pierce: 3, speed: 160, color: "#d87f3d", modelUrl: '/models/AK47.glb' },
+    m13: { id: 'm13', cat: 'ar', name: "M13", type: 'auto', rpm: 1500, damage: 10.56, pierce: 4, speed: 200, color: "#c2b280", modelUrl: '/models/M13.glb' },
+    fal: { id: 'fal', cat: 'ar', name: "FAL", type: 'auto', rpm: 260, damage: 54.276, pierce: 2, speed: 150, color: "#bbbbaa", modelUrl: '/models/FAL.glb' },
     
     sks: { id: 'sks', cat: 'marksman', name: "SKS Marksman", type: 'semi', rpm: 327, damage: 96, pierce: 3, hitscan: true, color: "#dcb484", modelUrl: '/models/SKS.glb' },
     grau556: { id: 'grau556', cat: 'marksman', name: "Grau 556", modes:[{type:'semi', rpm:415, damage:26}, {type:'auto', rpm:800, damage:26}], pierce: 3, hitscan: true, color: "#808080", modelUrl: '/models/Grau 556.glb' },
     kar98k: { id: 'kar98k', cat: 'marksman', name: "Kar98k", type: 'semi', rpm: 60, damage: 322.5, pierce: 3, hitscan: true, color: "#8b5a2b", modelUrl: '/models/Kar98k.glb' },
-    odin: { id: 'odin', cat: 'ar', name: "Odin Heavy AR", type: 'auto', rpm: 200, damage: 80, pierce: 4, hitscan: true, color: "#998877", modelUrl: '/models/Odin.glb' }, 
+    odin: { id: 'odin', cat: 'ar', name: "Odin Heavy AR", type: 'auto', rpm: 200, damage: 96, pierce: 4, hitscan: true, color: "#998877", modelUrl: '/models/Odin.glb' }, 
     
     dlq33: { id: 'dlq33', cat: 'sniper', name: "DL Q33 Sniper", type: 'semi', rpm: 48, damage: 250, pierce: 10, hitscan: true, color: "#5a6a50", modelUrl: '/models/DLQ.glb' },
     lw3_tundra: { id: 'lw3_tundra', cat: 'sniper', name: "LW3 Tundra Sniper", type: 'semi', rpm: 60, damage: 215, pierce: 7, hitscan: true, color: "#444444", modelUrl: '/models/Tundra.glb' },
     
-    krm262: { id: 'krm262', cat: 'special', name: "KRM-262 Shotgun", type: 'semi', rpm: 90, damage: 3.7037, pierce: 2, hitscan: false, speed: 120, color: "#ffee44", special: "shotgun_horizontal", modelUrl: '/models/KRM.glb' },
-    swarm_killer_smg: { id: 'swarm_killer_smg', cat: 'special', name: "Swarm Killer SMG", type: 'auto', rpm: 1980, damage: 4, pierce: 100, hitscan: true, color: "#ff00ff", special: "spread_horizontal", modelUrl: '/models/Swarm killer SMG.glb' },
+    krm262: { id: 'krm262', cat: 'special', name: "KRM-262 Shotgun", type: 'semi', rpm: 180, damage: 3.7037, pierce: 2, hitscan: false, speed: 120, color: "#ffee44", special: "shotgun_horizontal", modelUrl: '/models/KRM.glb' },
+    swarm_killer_smg: { id: 'swarm_killer_smg', cat: 'special', name: "Swarm Killer SMG", type: 'auto', rpm: 1980, damage: 12, pierce: 100, hitscan: true, color: "#ff00ff", special: "spread_horizontal", modelUrl: '/models/Swarm killer SMG.glb' },
     swarm_killer_ar: { id: 'swarm_killer_ar', cat: 'special', name: "MG42", type: 'auto', rpm: 3000, damage: 30, pierce: 200, hitscan: false, speed: 200, color: "#00ffff", modelUrl: '/models/MG42.glb' },
     mosquito: { id: 'mosquito', cat: 'special', name: "Mosquito", type: 'auto', rpm: 60000, damage: 999999, pierce: 999999, hitscan: true, color: "#eeff00", modelUrl: '/models/Mosquito.glb' }
 
@@ -78,3 +78,8 @@ export function getWeaponTracerColor(weaponId: string, category?: string): numbe
     return 0xffea33; // Default radiant yellow
 }
 
+export function getWeaponTrailMultiplier(weaponId?: string, category?: string): number {
+    if (weaponId === 'mosquito') return 10;
+    if (category === 'sniper' || category === 'marksman') return 5;
+    return 3;
+}

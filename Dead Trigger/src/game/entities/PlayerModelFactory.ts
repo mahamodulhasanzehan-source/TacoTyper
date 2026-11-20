@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { enableEntityShadows } from '../environment/LightingSystem';
 
 export interface PlayerModelResult {
     root: THREE.Group;
@@ -22,10 +23,11 @@ export interface PlayerModelResult {
     triggerShootFlash: () => void;
 }
 
-export function createPlayerModel(playerId: string): PlayerModelResult {
+export function createPlayerModel(playerId: string, customLabel?: string, isBot: boolean = false): PlayerModelResult {
     const root = new THREE.Group();
     root.userData.isPlayer = true;
     root.userData.playerId = playerId;
+    if (isBot) root.userData.isBot = true;
 
     const armorMaterials: THREE.MeshStandardMaterial[] = [];
 
@@ -400,8 +402,11 @@ export function createPlayerModel(playerId: string): PlayerModelResult {
     }
 
     const shortId = playerId.length > 6 ? playerId.substring(0, 6).toUpperCase() : playerId.toUpperCase();
-    const nameSprite = createTextSprite(`OPERATIVE #${shortId}`);
+    const displayLabel = customLabel || `OPERATIVE #${shortId}`;
+    const nameSprite = createTextSprite(displayLabel);
     hudGroup.add(nameSprite);
+
+    enableEntityShadows(root, true, true);
 
     // ==========================================
     // 7. PUBLIC CONTROLLER API
@@ -411,6 +416,7 @@ export function createPlayerModel(playerId: string): PlayerModelResult {
             weaponGroup.remove(currentWeaponMesh);
         }
         currentWeaponMesh = buildWeaponModel(weaponId);
+        enableEntityShadows(currentWeaponMesh, true, true);
         weaponGroup.add(currentWeaponMesh);
     };
 

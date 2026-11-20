@@ -15,7 +15,7 @@ export default function DeadTriggerGame({ onBackToHub }: DeadTriggerGameProps) {
   }, []);
 
   return (
-    <div className="w-full h-full relative overflow-hidden bg-[#060706]">
+    <div className="dead-trigger-root w-full h-full relative overflow-hidden bg-[#060706]">
       <DeadTriggerApp onBackToHub={onBackToHub} />
     </div>
   );

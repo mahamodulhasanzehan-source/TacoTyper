@@ -17,8 +17,8 @@ export function createGLTFLoader(): GLTFLoader {
 }
 
 let lastRequestedId = '';
-const modelCache: Record<string, THREE.Group | undefined> = {};
-const loadingPromises: Record<string, Promise<THREE.Group> | undefined> = {};
+const modelCache: Record<string, THREE.Group> = {};
+const loadingPromises: Record<string, Promise<THREE.Group>> = {};
 
 const checkedUrls: Record<string, boolean> = {};
 
@@ -57,7 +57,7 @@ export async function preloadAllWeapons() {
 
     // Stagger loading sequentially in the background to avoid connection saturation
     for (const w of uniqueWeapons) {
-        if (loadingPromises[w.id]) continue;
+        if (w.id in loadingPromises) continue;
         
         // Fast skip of known corrupted models, and perform header verification
         const isValid = await isUrlValidGlb(w.modelUrl!);
@@ -117,7 +117,7 @@ export function buildWeaponMesh(id: string) {
                     return;
                 }
 
-                if (loadingPromises[id]) {
+                if (id in loadingPromises) {
                     loadingPromises[id].then((scene) => {
                         if (lastRequestedId !== id) return;
                         globals.viewmodel.clear();

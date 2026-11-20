@@ -74,8 +74,8 @@ export function reconnectAllPeers() {
   }
 }
 
-function optimizeAudioSDP(sdp?: string): string {
-  if (!sdp) return '';
+function optimizeAudioSDP(sdp: string): string {
+  if (!sdp) return sdp;
   return sdp.replace(/a=fmtp:(\d+)\s+([^ \r\n]+)/g, (match, pt, config) => {
     if (match.includes('opus')) {
       return `a=fmtp:${pt} ${config};stereo=0;useinbandfec=1;maxaveragebitrate=24000;ptime=20;minptime=10`;
@@ -104,7 +104,7 @@ export async function initiateCall(targetId: string) {
     });
     const modifiedOffer = {
       type: offer.type,
-      sdp: optimizeAudioSDP(offer.sdp)
+      sdp: optimizeAudioSDP(offer.sdp || '')
     };
     await pc.setLocalDescription(modifiedOffer);
     
@@ -276,7 +276,7 @@ export async function handleIncomingSignal(senderId: string, signal: any) {
       const answer = await pc.createAnswer();
       const modifiedAnswer = {
         type: answer.type,
-        sdp: optimizeAudioSDP(answer.sdp)
+        sdp: optimizeAudioSDP(answer.sdp || '')
       };
       await pc.setLocalDescription(modifiedAnswer);
 
