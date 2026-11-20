@@ -311,5 +311,15 @@ export const GAMES_REGISTRY: GameMetadata[] = [
     accentGlow: 'rgba(255, 37, 37, 0.5)',
     tag: '3D FPS',
     statsKey: 'dead_trigger_plays'
+  },
+  {
+    id: 'doodle-jump',
+    title: 'Doodle Jump',
+    description: 'Classic Notebook Climber • Aliens & Boosters',
+    icon: '🟢',
+    color: '#84cc16',
+    accentGlow: 'rgba(132, 204, 22, 0.5)',
+    tag: 'ARCADE',
+    statsKey: 'doodle_jump_plays'
   }
 ];

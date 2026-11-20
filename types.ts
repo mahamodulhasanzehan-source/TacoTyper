@@ -107,7 +107,8 @@ export type AppId =
   | 'tetris'
   | 'chess'
   | 'reaction-time'
-  | 'dead-trigger';
+  | 'dead-trigger'
+  | 'doodle-jump';
 
 export type ActiveApp = 
   | 'hub'
@@ -140,7 +141,8 @@ export type ActiveApp =
   | 'tetris'
   | 'chess'
   | 'reaction-time'
-  | 'dead-trigger';
+  | 'dead-trigger'
+  | 'doodle-jump';
 
 export interface GlobalGameStats {
   taco_typer_plays: number;
@@ -175,4 +177,5 @@ export interface GlobalGameStats {
   chess_plays?: number;
   reaction_time_plays?: number;
   dead_trigger_plays?: number;
+  doodle_jump_plays?: number;
 }

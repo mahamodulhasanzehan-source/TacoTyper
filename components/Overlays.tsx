@@ -260,7 +260,7 @@ export const LeaderboardWidget: React.FC<LeaderboardWidgetProps> = ({
         if (mode.startsWith('reaction_time') || mode.startsWith('reaction-time')) return 'MS';
         if (mode === 'tower_stacker-thinnest') return 'WIDTH';
         if (mode.startsWith('finger_sumo')) return 'CPS';
-        if (mode === 'color_memory') return 'SCORE';
+        if (mode === 'color_memory' || mode === 'doodle_jump') return 'SCORE';
         if (mode === 'knife_flip') return 'KNIVES';
         if (mode === 'snake') return 'LEN';
         if (mode === 'tower_stacker') return 'FLOORS';
@@ -273,6 +273,7 @@ export const LeaderboardWidget: React.FC<LeaderboardWidgetProps> = ({
     const getTitle = () => {
         if (isAdmin) return 'ADMIN MODE';
         if (customTitle) return customTitle;
+        if (mode === 'doodle_jump') return 'Doodle Jump';
         if (mode === 'iq-test' || mode === 'iq_test') return 'Top Minds';
         if (mode.includes('minesweeper')) return 'Top Defusers';
         if (mode === 'speed') return 'Fastest Hands';

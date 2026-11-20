@@ -841,6 +841,54 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
         </svg>
       );
 
+    case 'doodle-jump':
+      return (
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1 select-none">
+          <defs>
+            <pattern id="dj-grid" width="8" height="8" patternUnits="userSpaceOnUse">
+              <path d="M 8 0 L 0 0 0 8" fill="none" stroke="#d9e6ee" strokeWidth="0.7" />
+            </pattern>
+          </defs>
+          <rect x="6" y="6" width="88" height="88" rx="14" fill="#fbf7ec" stroke="#4d7c0f" strokeWidth="2.2" />
+          <rect x="8" y="8" width="84" height="84" rx="12" fill="url(#dj-grid)" />
+          <line x1="20" y1="8" x2="20" y2="92" stroke="#f2b8b5" strokeWidth="1.2" />
+
+          {/* Green and Blue Platforms */}
+          <rect x="24" y="75" width="32" height="7" rx="3.5" fill="#67c225" stroke="#222" strokeWidth="1.3" />
+          <rect x="54" y="54" width="28" height="7" rx="3.5" fill="#25b6e8" stroke="#222" strokeWidth="1.3" />
+          <rect x="18" y="34" width="26" height="7" rx="3.5" fill="#67c225" stroke="#222" strokeWidth="1.3" />
+
+          {/* Spring on lower green platform */}
+          <path d="M 32 75 L 36 71 L 32 68 L 36 68" fill="none" stroke="#334155" strokeWidth="1.4" />
+          <rect x="30" y="66" width="9" height="3" rx="1" fill="#64748b" stroke="#1e293b" strokeWidth="1" />
+
+          {/* Classic UFO */}
+          <path d="M 63 23 A 7 7 0 0 1 77 23 Z" fill="#bae6fd" stroke="#1e293b" strokeWidth="1.2" />
+          <ellipse cx="70" cy="25" rx="12" ry="4" fill="#94a3b8" stroke="#1e293b" strokeWidth="1.2" />
+          <circle cx="64" cy="25" r="1.2" fill="#facc15" />
+          <circle cx="70" cy="25" r="1.2" fill="#ef4444" />
+          <circle cx="76" cy="25" r="1.2" fill="#facc15" />
+
+          {/* Authentic Doodler Character */}
+          <g transform="translate(40, 50)">
+            {/* Legs */}
+            <path d="M -7 9 L -7 14 L -5 14 M -2 9 L -2 14 L 0 14 M 3 9 L 3 14 L 5 14 M 8 9 L 8 14 L 10 14" stroke="#222" strokeWidth="1.7" fill="none" strokeLinecap="round" />
+            {/* Body */}
+            <path d="M -10 10 L -10 -3 A 10 10 0 0 1 10 -3 L 10 10 Q 0 12 -10 10 Z" fill="#a2d92c" stroke="#222" strokeWidth="1.6" />
+            {/* Stripes */}
+            <rect x="-9" y="2" width="18" height="1.8" fill="#4f7d12" />
+            <rect x="-9" y="5" width="18" height="1.8" fill="#4f7d12" />
+            <rect x="-9" y="8" width="18" height="1.6" fill="#4f7d12" />
+            {/* Snout & Nostril */}
+            <rect x="9" y="-7" width="8" height="5" fill="#a2d92c" stroke="#222" strokeWidth="1.5" />
+            <ellipse cx="17" cy="-4.5" rx="1.6" ry="3" fill="#222" />
+            {/* Eyes */}
+            <circle cx="2" cy="-6" r="1.5" fill="#222" />
+            <circle cx="6.5" cy="-6" r="1.5" fill="#222" />
+          </g>
+        </svg>
+      );
+
     case 'iq':
     default:
       return (
