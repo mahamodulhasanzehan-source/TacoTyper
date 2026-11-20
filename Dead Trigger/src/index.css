@@ -353,14 +353,15 @@ h1.title-glow {
     text-shadow: 0 0 15px rgba(255, 37, 37, 0.3);
 }
 .armory-window {
-    max-width: 1360px;
+    max-width: 1220px;
     width: 94vw;
+    max-height: 90vh;
     background: rgba(10, 12, 14, 0.96) !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     border-top: 2px solid var(--blood-red) !important;
     border-radius: 8px !important;
-    padding: 24px 28px !important;
-    gap: 16px !important;
+    padding: 16px 20px !important;
+    gap: 12px !important;
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85) !important;
 }
 .armory-topbar {
@@ -368,12 +369,12 @@ h1.title-glow {
     justify-content: space-between;
     align-items: center;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding-bottom: 12px;
-    margin-bottom: 4px;
+    padding-bottom: 8px;
+    margin-bottom: 2px;
 }
 .armory-title-text {
     font-family: 'Bebas Neue', sans-serif;
-    font-size: 2rem;
+    font-size: 1.55rem;
     letter-spacing: 2px;
     color: #f4f6f5;
     line-height: 1;
@@ -383,9 +384,9 @@ h1.title-glow {
     border: 1px solid rgba(255, 255, 255, 0.14);
     color: #9aa6a0;
     font-family: 'Orbitron', monospace;
-    font-size: 0.95rem;
-    width: 34px;
-    height: 34px;
+    font-size: 0.85rem;
+    width: 28px;
+    height: 28px;
     border-radius: 6px;
     cursor: pointer;
     display: flex;
@@ -399,43 +400,54 @@ h1.title-glow {
     color: #ffffff;
 }
 .armory-layout {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    gap: 18px;
-    justify-content: space-between;
-    overflow-x: auto;
-    padding-bottom: 8px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    overflow-x: visible;
+    padding-bottom: 2px;
 }
 .armory-column {
-    flex: 1;
-    min-width: 190px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
 }
 .column-title {
     color: #9aa6a0;
     font-family: 'Bebas Neue', sans-serif;
-    font-size: 1.15rem;
-    letter-spacing: 1.5px;
+    font-size: 0.98rem;
+    letter-spacing: 1.3px;
     text-align: left;
-    margin-bottom: 2px;
+    margin-bottom: 1px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    padding-bottom: 6px;
+    padding-bottom: 4px;
+}
+
+@media (max-width: 780px) {
+    .armory-layout {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .armory-layout {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 /* Clean Armory weapon cards */
 .weapon-btn {
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 6px;
-    padding: 10px 12px;
+    border-radius: 5px;
+    padding: 7px 9px;
     cursor: pointer;
     transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
+    min-width: 0;
 }
 .weapon-btn:hover {
     background: rgba(255, 37, 37, 0.08);
@@ -454,15 +466,16 @@ h1.title-glow {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    gap: 4px;
+    min-width: 0;
 }
 .weapon-btn-name {
     display: block;
     color: #f4f6f5;
     font-family: 'Bebas Neue', sans-serif;
-    font-size: 1.3rem;
+    font-size: clamp(0.84rem, 1.05vw, 1.06rem);
     font-weight: 500;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.6px;
     line-height: 1.05;
     white-space: nowrap;
     overflow: hidden;
@@ -471,39 +484,42 @@ h1.title-glow {
 .weapon-equipped-tag {
     display: none;
     font-family: 'Orbitron', monospace;
-    font-size: 0.58rem;
+    font-size: 0.46rem;
     font-weight: 700;
     color: #39ff14;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.4px;
     text-transform: uppercase;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 .weapon-btn.active-equipped .weapon-equipped-tag {
     display: inline;
 }
 .weapon-stat-grid {
     display: grid;
-    grid-template-columns: 1.25fr 0.85fr 0.9fr;
+    grid-template-columns: 1.32fr 0.96fr 0.72fr;
     gap: 6px;
-    padding-top: 4px;
+    padding-top: 3px;
     border-top: 1px solid rgba(255, 255, 255, 0.05);
 }
 .stat-item {
     display: flex;
     flex-direction: column;
     gap: 1px;
+    min-width: 0;
 }
 .stat-label {
     font-family: 'Orbitron', monospace;
-    font-size: 0.54rem;
+    font-size: 0.46rem;
     color: #6d7873;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.4px;
 }
 .stat-value {
     font-family: 'Orbitron', monospace;
-    font-size: 0.76rem;
+    font-size: clamp(0.54rem, 0.66vw, 0.66rem);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 .stat-value.text-red { color: #f87171; }
 .stat-value.text-orange { color: #fbbf24; }
