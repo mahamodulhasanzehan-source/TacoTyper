@@ -1,9 +1,8 @@
-
 import React, { useState, useEffect } from 'react';
 import ChatWidget from './ChatWidget';
 import { User, getGlobalGameStats } from '../services/firebase';
 import { RandomReveal, RandomText } from './Visuals';
-import { SettingsModal as SharedSettingsModal, FriendsModal } from './Overlays'; 
+import { SettingsModal as SharedSettingsModal, FriendsModal } from './Overlays';
 import { isMobileDevice } from '../utils/device';
 import { GlobalGameStats, AppId } from '../types';
 import { GAMES_REGISTRY } from './games.config';
@@ -22,30 +21,34 @@ const HUB_ORDER_KEY = 'taco_hub_layout_order_v2';
 const HUB_TIME_KEY = 'taco_hub_layout_time_v2';
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 
-const HubScreen: React.FC<HubScreenProps> = ({ 
-    user, 
-    onLaunchGame, 
-    onLogout, 
-    username, 
+const HubScreen: React.FC<HubScreenProps> = ({
+    user,
+    onLaunchGame,
+    onLogout,
+    username,
     onUpdateUsername,
-    onGoogleSignIn 
+    onGoogleSignIn
 }) => {
     const [showSettings, setShowSettings] = useState(false);
     const [showFriends, setShowFriends] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [stats, setStats] = useState<GlobalGameStats | null>(null);
     const [sortedGames, setSortedGames] = useState<GameCardItem[]>([]);
-    
+
     const displayableName = username || user.displayName || 'Chef';
 
     useEffect(() => {
         setIsMobile(isMobileDevice());
-        
+        const onResize = () => setIsMobile(isMobileDevice());
+        window.addEventListener('resize', onResize);
+
         const loadStats = async () => {
             const s = await getGlobalGameStats();
             setStats(s);
         };
         loadStats();
+
+        return () => window.removeEventListener('resize', onResize);
     }, []);
 
     useEffect(() => {
@@ -63,10 +66,7 @@ const HubScreen: React.FC<HubScreenProps> = ({
             action: () => onLaunchGame(game.id)
         }));
 
-        // Always sort by plays descending (most to least played)
         const sortedByPlays = [...games].sort((a, b) => b.plays - a.plays);
-
-        // Keep hub layout order consistent for 10-minute intervals
         const savedTimeStr = localStorage.getItem(HUB_TIME_KEY);
         const savedTime = savedTimeStr ? parseInt(savedTimeStr, 10) : 0;
         const now = Date.now();
@@ -78,7 +78,7 @@ const HubScreen: React.FC<HubScreenProps> = ({
             try {
                 const cachedOrder: string[] = JSON.parse(localStorage.getItem(HUB_ORDER_KEY) || '[]');
                 const gameMap = new Map<string, GameCardItem>(games.map(g => [g.id, g]));
-                
+
                 const ordered: GameCardItem[] = [];
                 cachedOrder.forEach(id => {
                     const g = gameMap.get(id);
@@ -87,10 +87,8 @@ const HubScreen: React.FC<HubScreenProps> = ({
                         gameMap.delete(id);
                     }
                 });
-                // Append any newly registered games not present in cache
                 gameMap.forEach(g => ordered.push(g));
 
-                // Verification check: if the cached order had 0 plays across all games or is invalid, re-sort
                 const totalPlaysInOrder = ordered.reduce((sum, g) => sum + g.plays, 0);
                 if (ordered.length === games.length && totalPlaysInOrder > 0) {
                     orderedList = ordered;
@@ -105,7 +103,6 @@ const HubScreen: React.FC<HubScreenProps> = ({
                 localStorage.setItem(HUB_TIME_KEY, now.toString());
             }
         } else {
-            // 10 minutes elapsed or first load: compute layout strictly by most to least played
             orderedList = sortedByPlays;
             localStorage.setItem(HUB_ORDER_KEY, JSON.stringify(sortedByPlays.map(g => g.id)));
             localStorage.setItem(HUB_TIME_KEY, now.toString());
@@ -117,18 +114,18 @@ const HubScreen: React.FC<HubScreenProps> = ({
     return (
         <div className="flex h-full w-full bg-[#000] text-white overflow-hidden relative font-['Press_Start_2P']">
             <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 40% 60%, #fff 2px, transparent 2px), radial-gradient(circle at 60% 40%, #fff 2px, transparent 2px)', backgroundSize: '150px 150px' }}></div>
-            
-            <div className="flex-1 flex flex-col p-3 sm:p-5 md:p-8 relative z-10 overflow-y-auto custom-scrollbar">
-                
-                <div className="flex justify-between items-start md:items-center mb-6 sm:mb-8 flex-col md:flex-row gap-4">
-                    <RandomReveal distance={200} className="flex flex-col gap-1">
-                        <h1 className="text-xl md:text-3xl text-[#f4b400]">
+
+            <div className="flex-1 flex flex-col p-3 sm:p-4 md:p-5 relative z-10 overflow-y-auto custom-scrollbar min-w-0">
+
+                <div className="flex justify-between items-center mb-3 sm:mb-4 gap-3">
+                    <RandomReveal distance={200} className="flex flex-col gap-0.5 min-w-0">
+                        <h1 className="text-lg sm:text-2xl text-[#f4b400] truncate">
                             <RandomText text="Taco Hub" />
                         </h1>
-                        <span className="text-[10px] md:text-xs text-[#aaa]">Welcome back, {displayableName}</span>
+                        <span className="text-[9px] sm:text-[11px] text-[#aaa] truncate">Welcome back, {displayableName}</span>
                     </RandomReveal>
-                    
-                    <div className="flex items-center gap-3 self-end md:self-auto">
+
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         {onGoogleSignIn && (user.isAnonymous || user.uid.startsWith('guest_')) && (
                             <RandomReveal delay={0.05} distance={200}>
                                 <button
@@ -154,7 +151,7 @@ const HubScreen: React.FC<HubScreenProps> = ({
                         )}
                         {!isMobile && (
                             <RandomReveal delay={0.1} distance={200}>
-                                <button 
+                                <button
                                     onClick={() => setShowFriends(true)}
                                     className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700/80 hover:border-neutral-500 text-neutral-300 hover:text-white flex items-center justify-center transition-all shadow-sm active:scale-95 cursor-pointer"
                                     title="Friends & Social"
@@ -169,15 +166,15 @@ const HubScreen: React.FC<HubScreenProps> = ({
                             </RandomReveal>
                         )}
                         <RandomReveal delay={0.2} distance={200}>
-                            <button 
+                            <button
                                 onClick={() => setShowSettings(true)}
                                 className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-neutral-900 hover:bg-neutral-800 border border-neutral-700/80 hover:border-neutral-500 text-neutral-300 hover:text-white flex items-center justify-center transition-all shadow-sm active:scale-95 cursor-pointer"
                                 title="Settings & Profile"
                             >
                                 {user.photoURL ? (
-                                    <img 
-                                        src={user.photoURL} 
-                                        alt={user.displayName || "Profile"} 
+                                    <img
+                                        src={user.photoURL}
+                                        alt={user.displayName || "Profile"}
                                         className="w-7 h-7 rounded-lg object-cover shadow-sm"
                                         referrerPolicy="no-referrer"
                                     />
@@ -192,24 +189,24 @@ const HubScreen: React.FC<HubScreenProps> = ({
                     </div>
                 </div>
 
-                {/* Featured Games Row */}
+                {/* Featured Games Row (Strictly 3 games, compact height) */}
                 {sortedGames.length > 0 && (
-                    <div className="mb-6 sm:mb-8 p-3 sm:p-5 rounded-3xl bg-neutral-900/90 border-2 border-amber-500/40 shadow-xl backdrop-blur-md">
-                        <div className="flex items-center justify-between mb-3 px-1">
-                            <div className="flex items-center gap-2 text-xs md:text-sm font-black tracking-wider text-amber-400">
+                    <div className="mb-4 sm:mb-5 p-2.5 sm:p-3.5 rounded-2xl bg-neutral-900/90 border-2 border-amber-500/40 shadow-xl backdrop-blur-md">
+                        <div className="flex items-center justify-between mb-2 px-1">
+                            <div className="flex items-center gap-2 text-[10px] sm:text-xs font-black tracking-wider text-amber-400">
                                 <span>⭐</span>
                                 <span>Featured Games</span>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-2 sm:gap-4 items-center justify-center">
+                        <div className="grid grid-cols-3 gap-2 sm:gap-3.5 items-center">
                             {['taco', 'dead-trigger', 'chess'].map((gameId, index) => {
                                 const foundGame = sortedGames.find(g => g.id === gameId);
                                 if (!foundGame) return null;
                                 return (
                                     <div key={`perm-${gameId}`} className="w-full min-w-0">
                                         <RandomReveal delay={0.1 + index * 0.05} distance={200}>
-                                            <MiniGameCard game={foundGame} />
+                                            <MiniGameCard game={foundGame} featured />
                                         </RandomReveal>
                                     </div>
                                 );
@@ -218,10 +215,10 @@ const HubScreen: React.FC<HubScreenProps> = ({
                     </div>
                 )}
 
-                {/* 2 Player Games Style Game Grid (All games remain fully in collection) */}
+                {/* Dense Mini Games Collection Grid */}
                 {sortedGames.length > 0 && (
-                    <div className="flex flex-col gap-3 pb-12">
-                        <div className="flex items-center justify-between text-[#aaa] text-[10px] md:text-xs mb-1 px-1">
+                    <div className="flex flex-col gap-2.5 pb-10">
+                        <div className="flex items-center justify-between text-[#aaa] text-[10px] md:text-xs px-1">
                             <div className="flex items-center gap-2">
                                 <span>🎮</span>
                                 <span className="font-bold text-neutral-300">MINI GAMES COLLECTION</span>
@@ -229,11 +226,11 @@ const HubScreen: React.FC<HubScreenProps> = ({
                             <span className="font-mono text-[10px] text-neutral-500">{sortedGames.length} GAMES</span>
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4.5">
+                        <div className="grid grid-cols-3 min-[880px]:grid-cols-4 min-[1120px]:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3.5">
                             {sortedGames.map((game, index) => (
-                                <RandomReveal 
-                                    key={`collection-${game.id}`} 
-                                    delay={0.25 + (Math.min(index, 8) * 0.04)} 
+                                <RandomReveal
+                                    key={`collection-${game.id}`}
+                                    delay={0.2 + (Math.min(index, 8) * 0.03)}
                                     distance={200}
                                 >
                                     <MiniGameCard game={game} />
@@ -253,18 +250,18 @@ const HubScreen: React.FC<HubScreenProps> = ({
 
             {/* Modals */}
             {showSettings && (
-                <SharedSettingsModal 
-                    onClose={() => setShowSettings(false)} 
-                    username={displayableName} 
+                <SharedSettingsModal
+                    onClose={() => setShowSettings(false)}
+                    username={displayableName}
                     onUpdateUsername={onUpdateUsername}
-                    onLogout={onLogout} 
+                    onLogout={onLogout}
                 />
             )}
 
             {showFriends && !isMobile && (
-                <FriendsModal 
-                    onClose={() => setShowFriends(false)} 
-                    currentUser={user} 
+                <FriendsModal
+                    onClose={() => setShowFriends(false)}
+                    currentUser={user}
                 />
             )}
         </div>

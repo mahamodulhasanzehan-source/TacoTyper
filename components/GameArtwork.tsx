@@ -50,20 +50,41 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
 
     case 'snake':
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          {/* Grassy grid checkered pattern */}
-          <rect x="10" y="10" width="80" height="80" rx="12" fill="#14532d" />
-          <rect x="10" y="10" width="40" height="40" fill="#166534" />
-          <rect x="50" y="50" width="40" height="40" fill="#166534" />
-          {/* Snake body */}
-          <path d="M 22 75 L 22 45 Q 22 30 38 30 L 62 30 Q 75 30 75 42 L 75 58" fill="none" stroke="#4ade80" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
-          {/* Snake head */}
-          <circle cx="75" cy="60" r="7.5" fill="#22c55e" />
-          <circle cx="72" cy="62" r="2" fill="#000" />
-          <circle cx="78" cy="62" r="2" fill="#000" />
-          {/* Red Apple */}
-          <circle cx="48" cy="66" r="7" fill="#ef4444" />
-          <path d="M 48 59 Q 50 55 53 56" fill="none" stroke="#84cc16" strokeWidth="2.5" strokeLinecap="round" />
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          <defs>
+            <linearGradient id="sn-body" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#4ade80" />
+              <stop offset="100%" stopColor="#16a34a" />
+            </linearGradient>
+          </defs>
+          {/* Checkered arcade turf */}
+          <rect x="8" y="8" width="84" height="84" rx="14" fill="#14532d" stroke="#22c55e" strokeWidth="2" />
+          <rect x="8" y="8" width="42" height="42" rx="6" fill="#166534" opacity="0.7" />
+          <rect x="50" y="50" width="42" height="42" rx="6" fill="#166534" opacity="0.7" />
+
+          {/* Snake body shadow + glowing gradient body */}
+          <path d="M 22 76 L 22 44 Q 22 28 38 28 L 62 28 Q 76 28 76 42 L 76 54" fill="none" stroke="#052e16" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M 22 74 L 22 44 Q 22 28 38 28 L 62 28 Q 76 28 76 42 L 76 54" fill="none" stroke="url(#sn-body)" strokeWidth="11.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Dorsal scale highlight dots */}
+          <circle cx="22" cy="60" r="2" fill="#bbf7d0" opacity="0.75" />
+          <circle cx="26" cy="34" r="2" fill="#bbf7d0" opacity="0.75" />
+          <circle cx="48" cy="28" r="2" fill="#bbf7d0" opacity="0.75" />
+          <circle cx="71" cy="34" r="2" fill="#bbf7d0" opacity="0.75" />
+
+          {/* Expressive snake head */}
+          <ellipse cx="76" cy="56" rx="9" ry="8" fill="#22c55e" stroke="#052e16" strokeWidth="1.8" />
+          <circle cx="72.5" cy="55" r="2.6" fill="#ffffff" />
+          <circle cx="79.5" cy="55" r="2.6" fill="#ffffff" />
+          <circle cx="72.5" cy="55.5" r="1.2" fill="#090d16" />
+          <circle cx="79.5" cy="55.5" r="1.2" fill="#090d16" />
+          {/* Forked red tongue flicking toward apple */}
+          <path d="M 73 63 L 66 67 M 66 67 L 62 65 M 66 67 L 64 71" stroke="#f43f5e" strokeWidth="2" strokeLinecap="round" fill="none" />
+
+          {/* Glossy Red Apple */}
+          <circle cx="46" cy="69" r="9.5" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.5" />
+          <ellipse cx="43" cy="65.5" rx="2.8" ry="1.8" fill="#fca5a5" opacity="0.8" transform="rotate(-25 43 65.5)" />
+          <path d="M 46 60 Q 47 54 51 53" fill="none" stroke="#a16207" strokeWidth="2.2" strokeLinecap="round" />
+          <ellipse cx="52" cy="56" rx="4" ry="2.2" fill="#84cc16" transform="rotate(-20 52 56)" />
         </svg>
       );
 
@@ -88,20 +109,33 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
 
     case 'game-2048':
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          <rect x="10" y="10" width="80" height="80" rx="14" fill="#1e293b" />
-          {/* 4 tiles */}
-          <rect x="16" y="16" width="31" height="31" rx="6" fill="#f97316" />
-          <text x="31.5" y="37" fill="#fff" fontSize="16" fontWeight="900" textAnchor="middle" dominantBaseline="central">2</text>
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          <defs>
+            <linearGradient id="g2048-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#fde047" />
+              <stop offset="55%" stopColor="#eab308" />
+              <stop offset="100%" stopColor="#ca8a04" />
+            </linearGradient>
+          </defs>
+          {/* Classic Slate Frame */}
+          <rect x="8" y="8" width="84" height="84" rx="14" fill="#1e293b" stroke="#475569" strokeWidth="2" />
 
-          <rect x="53" y="16" width="31" height="31" rx="6" fill="#ec4899" />
-          <text x="68.5" y="37" fill="#fff" fontSize="16" fontWeight="900" textAnchor="middle" dominantBaseline="central">4</text>
+          {/* Tile 2 */}
+          <rect x="14" y="14" width="33" height="33" rx="7" fill="#334155" stroke="#64748b" strokeWidth="1.2" />
+          <text x="30.5" y="31.5" fill="#f8fafc" fontSize="17" fontWeight="900" textAnchor="middle" dominantBaseline="central" fontFamily="sans-serif">2</text>
 
-          <rect x="16" y="53" width="31" height="31" rx="6" fill="#10b981" />
-          <text x="31.5" y="74" fill="#fff" fontSize="15" fontWeight="900" textAnchor="middle" dominantBaseline="central">8</text>
+          {/* Tile 16 */}
+          <rect x="53" y="14" width="33" height="33" rx="7" fill="#ea580c" stroke="#fdba74" strokeWidth="1.2" />
+          <text x="69.5" y="31.5" fill="#ffffff" fontSize="15" fontWeight="900" textAnchor="middle" dominantBaseline="central" fontFamily="sans-serif">16</text>
 
-          <rect x="53" y="53" width="31" height="31" rx="6" fill="#eab308" />
-          <text x="68.5" y="74" fill="#000" fontSize="11" fontWeight="900" textAnchor="middle" dominantBaseline="central">2048</text>
+          {/* Tile 128 */}
+          <rect x="14" y="53" width="33" height="33" rx="7" fill="#0ea5e9" stroke="#7dd3fc" strokeWidth="1.2" />
+          <text x="30.5" y="70" fill="#ffffff" fontSize="12.5" fontWeight="900" textAnchor="middle" dominantBaseline="central" fontFamily="sans-serif">128</text>
+
+          {/* Hero Glowing 2048 Tile */}
+          <rect x="53" y="53" width="33" height="33" rx="7" fill="url(#g2048-gold)" stroke="#fef08a" strokeWidth="1.6" />
+          <rect x="56" y="55.5" width="27" height="5" rx="2.5" fill="#ffffff" opacity="0.35" />
+          <text x="69.5" y="70.5" fill="#1c1917" fontSize="11.5" fontWeight="900" textAnchor="middle" dominantBaseline="central" fontFamily="sans-serif">2048</text>
         </svg>
       );
 
@@ -398,17 +432,30 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
 
     case 'simon':
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          {/* Simon 4-quadrant circular disc */}
-          <circle cx="50" cy="50" r="42" fill="#18181b" stroke="#27272a" strokeWidth="2" />
-          {/* 4 Simon-says quadrant pads */}
-          <path d="M 46 46 L 46 16 A 32 32 0 0 0 16 46 Z" fill="#22c55e" />
-          <path d="M 54 46 L 84 46 A 32 32 0 0 0 54 16 Z" fill="#ef4444" />
-          <path d="M 46 54 L 16 54 A 32 32 0 0 0 46 84 Z" fill="#eab308" />
-          <path d="M 54 54 L 54 84 A 32 32 0 0 0 84 54 Z" fill="#3b82f6" />
-          {/* Center console */}
-          <circle cx="50" cy="50" r="14" fill="#09090b" stroke="#3f3f46" strokeWidth="2" />
-          <circle cx="50" cy="50" r="6" fill="#fbbf24" />
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          {/* Outer Matte Black Console Bezel */}
+          <circle cx="50" cy="50" r="44" fill="#09090b" stroke="#3f3f46" strokeWidth="2.5" />
+          <circle cx="50" cy="50" r="39" fill="#18181b" />
+
+          {/* 4 Classic Simon Quadrants with Specular Highlights */}
+          <path d="M 47 47 L 47 14 A 34 34 0 0 0 14 47 Z" fill="#22c55e" stroke="#14532d" strokeWidth="1.5" />
+          <path d="M 22 44 A 27 27 0 0 1 44 22" fill="none" stroke="#bbf7d0" strokeWidth="2.5" strokeLinecap="round" opacity="0.65" />
+
+          <path d="M 53 47 L 86 47 A 34 34 0 0 0 53 14 Z" fill="#ef4444" stroke="#7f1d1d" strokeWidth="1.5" />
+          <path d="M 56 22 A 27 27 0 0 1 78 44" fill="none" stroke="#fecaca" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+
+          <path d="M 47 53 L 14 53 A 34 34 0 0 0 47 86 Z" fill="#eab308" stroke="#713f12" strokeWidth="1.5" />
+          <path d="M 44 78 A 27 27 0 0 1 22 56" fill="none" stroke="#fef08a" strokeWidth="2.5" strokeLinecap="round" opacity="0.65" />
+
+          <path d="M 53 53 L 53 86 A 34 34 0 0 0 86 53 Z" fill="#3b82f6" stroke="#1e3a8a" strokeWidth="1.5" />
+          <path d="M 78 56 A 27 27 0 0 1 56 78" fill="none" stroke="#bfdbfe" strokeWidth="2.5" strokeLinecap="round" opacity="0.65" />
+
+          {/* Center Chrome & Dark Control Hub */}
+          <circle cx="50" cy="50" r="15" fill="#18181b" stroke="#71717a" strokeWidth="2.2" />
+          <circle cx="50" cy="50" r="11" fill="#27272a" />
+          <circle cx="46" cy="48" r="2" fill="#ef4444" />
+          <circle cx="54" cy="48" r="2" fill="#22c55e" />
+          <rect x="44" y="53" width="12" height="3" rx="1.5" fill="#a1a1aa" />
         </svg>
       );
 
@@ -426,13 +473,34 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
 
     case 'angle':
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          {/* Protractor arc & acute angle */}
-          <path d="M 25 75 A 45 45 0 0 1 75 75" fill="none" stroke="rgba(255,255,255,0.3)" strokeWidth="3" strokeDasharray="3,3" />
-          <line x1="20" y1="75" x2="80" y2="75" stroke="#ffffff" strokeWidth="4" strokeLinecap="round" />
-          <line x1="20" y1="75" x2="68" y2="30" stroke="#f43f5e" strokeWidth="4" strokeLinecap="round" />
-          <path d="M 42 75 A 22 22 0 0 0 38 60" fill="none" stroke="#fbbf24" strokeWidth="3" />
-          <text x="48" y="62" fill="#fbbf24" fontSize="12" fontWeight="bold">45°</text>
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          {/* Translucent Protractor Half-Disc */}
+          <path d="M 14 74 A 38 38 0 0 1 90 74 Z" fill="#1e1b4b" fillOpacity="0.85" stroke="#64748b" strokeWidth="1.8" />
+          <path d="M 24 74 A 28 28 0 0 1 80 74" fill="none" stroke="#475569" strokeWidth="1.2" strokeDasharray="3,3" />
+          {/* Protractor Degree Ticks */}
+          {[-150, -120, -90, -60, -30].map((deg) => (
+            <line
+              key={deg}
+              x1={52 + Math.cos((deg * Math.PI) / 180) * 33}
+              y1={74 + Math.sin((deg * Math.PI) / 180) * 33}
+              x2={52 + Math.cos((deg * Math.PI) / 180) * 38}
+              y2={74 + Math.sin((deg * Math.PI) / 180) * 38}
+              stroke="#94a3b8"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          ))}
+          {/* Highlighted 45° Angle Wedge */}
+          <path d="M 52 74 L 84 74 A 32 32 0 0 0 74.6 51.4 Z" fill="#f43f5e" fillOpacity="0.32" />
+          {/* Base Ray + Angled Target Ray */}
+          <line x1="20" y1="74" x2="88" y2="74" stroke="#f8fafc" strokeWidth="4" strokeLinecap="round" />
+          <line x1="20" y1="74" x2="72" y2="24" stroke="#ff1493" strokeWidth="4.2" strokeLinecap="round" />
+          <circle cx="20" cy="74" r="4.5" fill="#fbbf24" stroke="#090d16" strokeWidth="1.5" />
+          <circle cx="72" cy="24" r="3.5" fill="#ff1493" stroke="#ffffff" strokeWidth="1.2" />
+          {/* Golden Arc + Degree Label */}
+          <path d="M 46 74 A 26 26 0 0 0 38.5 55.6" fill="none" stroke="#fbbf24" strokeWidth="3" strokeLinecap="round" />
+          <rect x="46" y="42" width="30" height="16" rx="4" fill="#0f172a" stroke="#fbbf24" strokeWidth="1.4" />
+          <text x="61" y="50.5" fill="#fde047" fontSize="11" fontWeight="900" textAnchor="middle" dominantBaseline="central" fontFamily="monospace">45°</text>
         </svg>
       );
 
@@ -487,36 +555,57 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
 
     case 'quick-draw':
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          {/* Desert horizon glow */}
-          <circle cx="50" cy="50" r="38" fill="#431407" />
-          <circle cx="50" cy="50" r="28" fill="#7c2d12" />
-          {/* Standoff Revolver */}
-          <rect x="25" y="44" width="38" height="10" rx="2" fill="#cbd5e1" />
-          <rect x="34" y="38" width="18" height="6" rx="1" fill="#94a3b8" />
-          <path d="M 25 50 L 16 68 Q 14 74 22 75 L 30 73 L 34 54 Z" fill="#b45309" />
-          {/* Muzzle Flash */}
-          <polygon points="65,49 82,39 74,49 88,49 76,55 84,62 67,53" fill="#facc15" />
-          <polygon points="65,49 76,44 71,49 80,49 72,52 77,57 66,51" fill="#ef4444" />
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          {/* High Noon Desert Sun Backdrop */}
+          <rect x="8" y="8" width="84" height="84" rx="14" fill="#2a0a04" stroke="#f97316" strokeWidth="1.8" />
+          <circle cx="50" cy="44" r="28" fill="#ea580c" opacity="0.35" />
+          <circle cx="50" cy="44" r="18" fill="#f59e0b" opacity="0.55" />
+          <path d="M 8 68 L 28 56 L 44 65 L 68 54 L 92 66 L 92 92 L 8 92 Z" fill="#431407" />
+
+          {/* Detailed Six-Shooter Revolver */}
+          {/* Wooden Grip */}
+          <path d="M 26 52 L 15 73 Q 13 80 22 81 L 31 76 L 35 55 Z" fill="#92400e" stroke="#451a03" strokeWidth="1.5" />
+          {/* Trigger Guard */}
+          <path d="M 35 56 Q 38 64 44 56" fill="none" stroke="#94a3b8" strokeWidth="2.2" />
+          {/* Cylinder & Frame */}
+          <rect x="24" y="42" width="44" height="10" rx="2.5" fill="#cbd5e1" stroke="#475569" strokeWidth="1.2" />
+          <rect x="33" y="40" width="16" height="14" rx="3" fill="#64748b" stroke="#334155" strokeWidth="1.2" />
+          <line x1="36" y1="45" x2="46" y2="45" stroke="#1e293b" strokeWidth="1.5" />
+          <line x1="36" y1="49" x2="46" y2="49" stroke="#1e293b" strokeWidth="1.5" />
+          {/* Barrel Top Sight */}
+          <polygon points="65,42 68,38 70,42" fill="#e2e8f0" />
+
+          {/* Explosive Muzzle Flash */}
+          <polygon points="69,46 86,32 78,44 92,46 79,52 88,63 70,51" fill="#fde047" />
+          <polygon points="69,46 80,38 74,46 85,47 75,50 81,57 70,49" fill="#ef4444" />
         </svg>
       );
 
     case 'finger-sumo':
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          {/* Tension meter arc */}
-          <rect x="12" y="46" width="76" height="8" rx="4" fill="#1e293b" />
-          <rect x="36" y="46" width="28" height="8" rx="4" fill="#e11d48" />
-          {/* Central golden marker */}
-          <circle cx="50" cy="50" r="8" fill="#fbbf24" stroke="#f59e0b" strokeWidth="2" />
-          {/* Left Sumo Fist pushing right */}
-          <path d="M 12 40 L 28 40 Q 34 40 34 50 Q 34 60 28 60 L 12 60 Z" fill="#38bdf8" />
-          <line x1="28" y1="44" x2="38" y2="44" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" />
-          {/* Right Sumo Fist pushing left */}
-          <path d="M 88 40 L 72 40 Q 66 40 66 50 Q 66 60 72 60 L 88 60 Z" fill="#f43f5e" />
-          <line x1="72" y1="44" x2="62" y2="44" stroke="#f43f5e" strokeWidth="3" strokeLinecap="round" />
-          {/* Sparks */}
-          <polygon points="50,30 52,38 58,40 52,42 50,50 48,42 42,40 48,38" fill="#fde047" />
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          {/* Sumo Arena Ring (Dohyo) */}
+          <circle cx="50" cy="52" r="38" fill="#181210" stroke="#e11d48" strokeWidth="2.5" />
+          <circle cx="50" cy="52" r="30" fill="none" stroke="#fbbf24" strokeWidth="1.5" strokeDasharray="4,3" opacity="0.6" />
+
+          {/* Top Power Tug Bar */}
+          <rect x="16" y="15" width="68" height="8" rx="4" fill="#0f172a" stroke="#334155" strokeWidth="1.2" />
+          <rect x="17" y="16" width="33" height="6" rx="3" fill="#38bdf8" />
+          <rect x="50" y="16" width="33" height="6" rx="3" fill="#f43f5e" />
+          <circle cx="50" cy="19" r="5" fill="#facc15" stroke="#0f172a" strokeWidth="1.5" />
+
+          {/* Left Blue Fighter Thumb / Fist */}
+          <path d="M 10 43 L 34 43 Q 46 43 46 54 Q 46 65 34 65 L 10 65 Z" fill="#0284c7" stroke="#bae6fd" strokeWidth="1.8" />
+          <ellipse cx="38" cy="51" rx="5" ry="4" fill="#7dd3fc" opacity="0.7" />
+          <rect x="12" y="45" width="7" height="18" rx="2" fill="#0369a1" />
+
+          {/* Right Red Fighter Thumb / Fist */}
+          <path d="M 90 43 L 66 43 Q 54 43 54 54 Q 54 65 66 65 L 90 65 Z" fill="#e11d48" stroke="#fecdd3" strokeWidth="1.8" />
+          <ellipse cx="62" cy="51" rx="5" ry="4" fill="#fda4af" opacity="0.7" />
+          <rect x="81" y="45" width="7" height="18" rx="2" fill="#be123c" />
+
+          {/* Central Clash Shockwave */}
+          <polygon points="50,33 53,46 63,53 53,60 50,74 47,60 37,53 47,46" fill="#fde047" stroke="#f59e0b" strokeWidth="1" />
         </svg>
       );
 
@@ -539,26 +628,29 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
 
     case 'knife-flip':
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          {/* Wooden target log */}
-          <circle cx="50" cy="45" r="26" fill="#78350f" stroke="#451a03" strokeWidth="3" />
-          <circle cx="50" cy="45" r="18" fill="#92400e" />
-          <circle cx="50" cy="45" r="10" fill="#b45309" />
-          {/* Embedded knives radiating */}
-          <rect x="48" y="10" width="4" height="16" fill="#94a3b8" />
-          <rect x="46" y="6" width="8" height="4" rx="1" fill="#ec4899" />
-          <g transform="rotate(75 50 45)">
-            <rect x="48" y="10" width="4" height="16" fill="#94a3b8" />
-            <rect x="46" y="6" width="8" height="4" rx="1" fill="#ec4899" />
-          </g>
-          <g transform="rotate(160 50 45)">
-            <rect x="48" y="10" width="4" height="16" fill="#94a3b8" />
-            <rect x="46" y="6" width="8" height="4" rx="1" fill="#ec4899" />
-          </g>
-          {/* Incoming blade flying up */}
-          <polygon points="50,72 47,82 53,82" fill="#e2e8f0" />
-          <rect x="48" y="82" width="4" height="10" fill="#cbd5e1" />
-          <rect x="46" y="92" width="8" height="4" rx="1" fill="#ec4899" />
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          {/* Embedded Knives Radiating From Log */}
+          {[0, 72, 145, 290].map((deg) => (
+            <g key={deg} transform={`rotate(${deg} 50 42)`}>
+              <rect x="48.2" y="13" width="3.6" height="12" fill="#cbd5e1" stroke="#475569" strokeWidth="0.6" />
+              <rect x="45.5" y="10" width="9" height="3" rx="1" fill="#94a3b8" />
+              <rect x="47.5" y="3" width="5" height="7.5" rx="1.5" fill="#ec4899" stroke="#831843" strokeWidth="0.8" />
+            </g>
+          ))}
+
+          {/* Wooden Target Log with Wood Grain */}
+          <circle cx="50" cy="42" r="24" fill="#451a03" stroke="#78350f" strokeWidth="2.5" />
+          <circle cx="50" cy="42" r="20" fill="#92400e" />
+          <circle cx="50" cy="42" r="14" fill="none" stroke="#b45309" strokeWidth="1.8" />
+          <circle cx="50" cy="42" r="8" fill="#d97706" />
+          <circle cx="50" cy="42" r="3" fill="#f59e0b" />
+
+          {/* Incoming Precision Throwing Knife */}
+          <line x1="50" y1="95" x2="50" y2="85" stroke="#f472b6" strokeWidth="1.5" strokeDasharray="2,2" />
+          <polygon points="50,65 46.5,76 53.5,76" fill="#f8fafc" stroke="#64748b" strokeWidth="0.8" />
+          <rect x="47.5" y="76" width="5" height="6" fill="#cbd5e1" />
+          <rect x="45" y="81.5" width="10" height="2.8" rx="1" fill="#64748b" />
+          <rect x="47.5" y="84" width="5" height="9" rx="1.5" fill="#ec4899" stroke="#831843" strokeWidth="0.8" />
         </svg>
       );
 
@@ -679,24 +771,52 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
 
     case 'chess':
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          {/* Checkered 4x4 background board */}
-          <rect x="12" y="12" width="76" height="76" rx="8" fill="#1e1b4b" stroke="#4338ca" strokeWidth="2" />
-          <rect x="12" y="12" width="38" height="38" fill="#312e81" />
-          <rect x="50" y="50" width="38" height="38" fill="#312e81" />
-          {/* Chess Knight Piece Silhouette with Neon Accent */}
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          <defs>
+            <linearGradient id="ch-knight" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#f8fafc" />
+              <stop offset="55%" stopColor="#c7d2fe" />
+              <stop offset="100%" stopColor="#6366f1" />
+            </linearGradient>
+          </defs>
+          {/* Checkered 4x4 Tournament Board */}
+          <rect x="10" y="10" width="80" height="80" rx="10" fill="#1e1b4b" stroke="#6366f1" strokeWidth="2.2" />
+          <clipPath id="ch-clip">
+            <rect x="11" y="11" width="78" height="78" rx="9" />
+          </clipPath>
+          <g clipPath="url(#ch-clip)">
+            {[0, 1, 2, 3].map((r) =>
+              [0, 1, 2, 3].map((c) => (
+                <rect
+                  key={`${r}-${c}`}
+                  x={10 + c * 20}
+                  y={10 + r * 20}
+                  width="20"
+                  height="20"
+                  fill={(r + c) % 2 === 0 ? '#312e81' : '#16133a'}
+                />
+              ))
+            )}
+          </g>
+
+          {/* Chiseled Grandmaster Knight Silhouette */}
           <path
-            d="M 32 80 L 68 80 L 64 74 C 64 68 68 62 68 52 C 68 40 58 32 54 22 C 48 24 44 28 42 34 C 38 32 32 35 32 42 C 32 46 36 49 42 50 C 38 56 34 65 32 80 Z"
-            fill="#6366f1"
-            stroke="#a5b4fc"
-            strokeWidth="2.5"
+            d="M 29 77 L 71 77 L 71 83 L 29 83 Z"
+            fill="#818cf8"
+            stroke="#1e1b4b"
+            strokeWidth="1.8"
+          />
+          <path
+            d="M 32 77 C 33 65 40 58 46 51 C 41 51 35 53 31 51 C 27 49 27 44 31 39 L 41 28 L 43 18 L 51 24 L 57 17 L 58 26 C 67 32 72 44 70 59 C 69 66 66 72 67 77 Z"
+            fill="url(#ch-knight)"
+            stroke="#1e1b4b"
+            strokeWidth="2.2"
             strokeLinejoin="round"
           />
-          {/* Knight eye */}
-          <circle cx="42" cy="40" r="2.5" fill="#facc15" />
-          {/* Mane detail */}
-          <line x1="58" y1="42" x2="65" y2="46" stroke="#818cf8" strokeWidth="2" strokeLinecap="round" />
-          <line x1="56" y1="52" x2="64" y2="56" stroke="#818cf8" strokeWidth="2" strokeLinecap="round" />
+          {/* Bridle, Ear & Glowing Eye */}
+          <circle cx="43" cy="36" r="2.2" fill="#1e1b4b" />
+          <path d="M 58 34 Q 64 43 62 56" fill="none" stroke="#4f46e5" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M 55 42 Q 60 50 58 62" fill="none" stroke="#4f46e5" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       );
 
@@ -929,12 +1049,33 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
     case 'iq':
     default:
       return (
-        <svg viewBox="0 0 100 100" className="w-full h-full p-2">
-          {/* Brain / Lightbulb hybrid */}
-          <circle cx="50" cy="46" r="24" fill="none" stroke="#38bdf8" strokeWidth="4" />
-          <path d="M 40 70 L 60 70 L 56 82 L 44 82 Z" fill="#fbbf24" />
-          <line x1="50" y1="28" x2="50" y2="40" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" />
-          <line x1="38" y1="46" x2="62" y2="46" stroke="#38bdf8" strokeWidth="3" strokeLinecap="round" />
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1.5">
+          {/* Outer Neural Glow */}
+          <circle cx="50" cy="43" r="32" fill="#082f49" opacity="0.7" />
+          {/* Lightbulb Glass Dome */}
+          <path
+            d="M 27 42 C 27 25 38 15 50 15 C 62 15 73 25 73 42 C 73 53 64 59 61 68 L 39 68 C 36 59 27 53 27 42 Z"
+            fill="#0c4a6e"
+            stroke="#38bdf8"
+            strokeWidth="2.4"
+          />
+          {/* Brain Circuit Lobes Inside */}
+          <path d="M 48 25 C 39 25 34 31 35 38 C 33 42 36 48 42 49 C 44 52 48 51 48 47 Z" fill="none" stroke="#7dd3fc" strokeWidth="2" />
+          <path d="M 52 25 C 61 25 66 31 65 38 C 67 42 64 48 58 49 C 56 52 52 51 52 47 Z" fill="none" stroke="#7dd3fc" strokeWidth="2" />
+          <circle cx="42" cy="35" r="2.2" fill="#fde047" />
+          <circle cx="58" cy="35" r="2.2" fill="#fde047" />
+          <circle cx="42" cy="44" r="2" fill="#38bdf8" />
+          <circle cx="58" cy="44" r="2" fill="#38bdf8" />
+          {/* Light Rays */}
+          <line x1="50" y1="6" x2="50" y2="11" stroke="#facc15" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="20" y1="22" x2="25" y2="26" stroke="#facc15" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="80" y1="22" x2="75" y2="26" stroke="#facc15" strokeWidth="2.4" strokeLinecap="round" />
+          {/* Bulb Screw Base */}
+          <rect x="40" y="69" width="20" height="5.5" rx="2" fill="#fbbf24" stroke="#92400e" strokeWidth="1" />
+          <rect x="42" y="75.5" width="16" height="5.5" rx="2" fill="#f59e0b" stroke="#92400e" strokeWidth="1" />
+          <path d="M 45 81 L 55 81 L 52 86 L 48 86 Z" fill="#94a3b8" />
+          {/* IQ Badge */}
+          <text x="50" y="61" fill="#fde047" fontSize="11" fontWeight="900" textAnchor="middle" fontFamily="sans-serif">IQ</text>
         </svg>
       );
   }
