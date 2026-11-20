@@ -36,6 +36,7 @@ import ChessGame from './ChessGame';
 import ReactionTimeGame from './ReactionTimeGame';
 import DeadTriggerGame from './DeadTriggerGame';
 import DoodleJumpGame from './DoodleJumpGame';
+import FlappyBirdGame from './FlappyBirdGame';
 
 interface GameProps {
   user: User;
@@ -50,7 +51,7 @@ const VALID_APPS: AppId[] = [
   'spelling-bee', 'tic-tac-toe', 'connect-4', 'color-memory', 
   'particle-physics', 'fruit-merge', 'checkers', 'dots-and-boxes',
   'snake', 'brick-breaker', 'game-2048', 'ultimate-tictactoe', 'simon',
-  'quick-draw', 'finger-sumo', 'pong', 'knife-flip', 'reversi', 'battleship', 'nim', 'tower-stacker', 'tetris', 'chess', 'reaction-time', 'dead-trigger', 'doodle-jump'
+  'quick-draw', 'finger-sumo', 'pong', 'knife-flip', 'reversi', 'battleship', 'nim', 'tower-stacker', 'tetris', 'chess', 'reaction-time', 'dead-trigger', 'doodle-jump', 'flappy-bird'
 ];
 
 export default function Game({ 
@@ -457,6 +458,14 @@ export default function Game({
       case 'doodle-jump':
         return (
           <DoodleJumpGame 
+            onBackToHub={handleBackToHub}
+            user={user}
+            username={customUsername}
+          />
+        );
+      case 'flappy-bird':
+        return (
+          <FlappyBirdGame 
             onBackToHub={handleBackToHub}
             user={user}
             username={customUsername}

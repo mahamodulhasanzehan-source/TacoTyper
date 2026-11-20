@@ -108,7 +108,8 @@ export type AppId =
   | 'chess'
   | 'reaction-time'
   | 'dead-trigger'
-  | 'doodle-jump';
+  | 'doodle-jump'
+  | 'flappy-bird';
 
 export type ActiveApp = 
   | 'hub'
@@ -142,7 +143,8 @@ export type ActiveApp =
   | 'chess'
   | 'reaction-time'
   | 'dead-trigger'
-  | 'doodle-jump';
+  | 'doodle-jump'
+  | 'flappy-bird';
 
 export interface GlobalGameStats {
   taco_typer_plays: number;
@@ -178,4 +180,5 @@ export interface GlobalGameStats {
   reaction_time_plays?: number;
   dead_trigger_plays?: number;
   doodle_jump_plays?: number;
+  flappy_bird_plays?: number;
 }

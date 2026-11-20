@@ -321,5 +321,15 @@ export const GAMES_REGISTRY: GameMetadata[] = [
     accentGlow: 'rgba(132, 204, 22, 0.5)',
     tag: 'ARCADE',
     statsKey: 'doodle_jump_plays'
+  },
+  {
+    id: 'flappy-bird',
+    title: 'Flappy Bird',
+    description: 'Classic Pipe Flapper • Medals & Day/Night',
+    icon: '🐤',
+    color: '#facc15',
+    accentGlow: 'rgba(250, 204, 21, 0.5)',
+    tag: 'ARCADE',
+    statsKey: 'flappy_bird_plays'
   }
 ];

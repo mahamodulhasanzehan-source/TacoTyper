@@ -889,6 +889,43 @@ export const GameArtwork: React.FC<GameArtworkProps> = ({ id, color }) => {
         </svg>
       );
 
+    case 'flappy-bird':
+      return (
+        <svg viewBox="0 0 100 100" className="w-full h-full p-1 select-none">
+          <rect x="6" y="6" width="88" height="88" rx="14" fill="#4ec0ca" stroke="#2c1e16" strokeWidth="2.2" />
+
+          {/* Clouds & City Silhouette */}
+          <circle cx="26" cy="64" r="10" fill="#e8f9fa" />
+          <circle cx="40" cy="61" r="12" fill="#e8f9fa" />
+          <circle cx="56" cy="64" r="10" fill="#e8f9fa" />
+          <rect x="14" y="65" width="72" height="14" fill="#9be0e6" />
+
+          {/* Classic Green Pipes */}
+          <rect x="63" y="8" width="16" height="24" fill="#73bf2e" stroke="#2c1e16" strokeWidth="1.6" />
+          <rect x="60" y="28" width="22" height="8" fill="#73bf2e" stroke="#2c1e16" strokeWidth="1.6" />
+          <rect x="65" y="10" width="3" height="18" fill="#9ce659" />
+
+          <rect x="63" y="60" width="16" height="20" fill="#73bf2e" stroke="#2c1e16" strokeWidth="1.6" />
+          <rect x="60" y="56" width="22" height="8" fill="#73bf2e" stroke="#2c1e16" strokeWidth="1.6" />
+          <rect x="65" y="64" width="3" height="14" fill="#9ce659" />
+
+          {/* Striped Grass & Tan Ground */}
+          <rect x="8" y="78" width="84" height="14" rx="4" fill="#ded895" />
+          <rect x="8" y="76" width="84" height="6" fill="#73bf2e" stroke="#2c1e16" strokeWidth="1.4" />
+
+          {/* Classic Yellow Flappy Bird */}
+          <g transform="translate(36, 46) rotate(-14)">
+            <ellipse cx="0" cy="0" rx="12" ry="9" fill="#f7d51d" stroke="#2c1e16" strokeWidth="1.8" />
+            <ellipse cx="-1.5" cy="-4.5" rx="6" ry="2.5" fill="#fff394" />
+            <circle cx="5" cy="-2.5" r="4.5" fill="#ffffff" stroke="#2c1e16" strokeWidth="1.5" />
+            <circle cx="6.8" cy="-2.5" r="1.7" fill="#2c1e16" />
+            <rect x="6" y="0.5" width="9" height="3.5" rx="1.5" fill="#f97316" stroke="#2c1e16" strokeWidth="1.4" />
+            <rect x="6" y="4" width="8" height="3.2" rx="1.4" fill="#ea580c" stroke="#2c1e16" strokeWidth="1.4" />
+            <ellipse cx="-4.5" cy="1" rx="5.5" ry="3.5" fill="#fffbeb" stroke="#2c1e16" strokeWidth="1.4" />
+          </g>
+        </svg>
+      );
+
     case 'iq':
     default:
       return (

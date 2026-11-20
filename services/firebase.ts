@@ -556,7 +556,8 @@ export const getGlobalGameStats = async (): Promise<GlobalGameStats> => {
         tetris_plays: parseInt(localStorage.getItem('play_count_tetris') || '0', 10),
         reaction_time_plays: parseInt(localStorage.getItem('play_count_reaction_time') || '0', 10),
         dead_trigger_plays: parseInt(localStorage.getItem('play_count_dead_trigger') || '0', 10),
-        doodle_jump_plays: parseInt(localStorage.getItem('play_count_doodle_jump') || '0', 10)
+        doodle_jump_plays: parseInt(localStorage.getItem('play_count_doodle_jump') || '0', 10),
+        flappy_bird_plays: parseInt(localStorage.getItem('play_count_flappy_bird') || '0', 10)
     };
     if (!dbExport) return fallback;
     try {
