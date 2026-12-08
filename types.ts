@@ -15,18 +15,13 @@ export type GameScreen =
   | 'hub'
   | 'start' 
   | 'username-setup'
-  | 'mode-select'
-  | 'level-select' 
-  | 'infinite-select' 
   | 'playing' 
   | 'speed-test-playing'
   | 'speed-test-result'
   | 'paused' 
-  | 'level-complete' 
-  | 'boss-intro' 
   | 'game-over';
 
-export type GameMode = 'standard' | 'infinite' | 'boss' | 'universal' | 'speed-test';
+export type GameMode = 'universal' | 'speed-test';
 export type PlayStyle = 'unrated' | 'competitive';
 
 export type StreakState = 'normal' | 'fiesta' | 'spicy';

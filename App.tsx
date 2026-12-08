@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import { auth, signInWithGoogle, logout, onAuthStateChanged, getUserProfile, saveUsername } from './services/firebase';
 import type { User } from './services/firebase';
-import Game from './components/Game';
+import Game from './components/hub/Game';
 import { SettingsProvider } from './contexts/SettingsContext';
 
 const getOrCreateGuestUser = (): User => {

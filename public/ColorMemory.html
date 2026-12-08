@@ -691,6 +691,9 @@
             const startPhase1 = () => {
                 AudioEngine.start();
                 phase = 1;
+                try {
+                    window.parent.postMessage({ type: 'COLOR_MEMORY_PHASE', isPlaying: true }, '*');
+                } catch(e) {}
                 dom.btnStart.disabled = true;
                 dom.btnConfirm.disabled = true;
                 dom.resultDisplay.classList.remove('show');
@@ -767,6 +770,7 @@
                         type: 'COLOR_MEMORY_SCORE', 
                         score: Math.round(score * 100) 
                     }, '*');
+                    window.parent.postMessage({ type: 'COLOR_MEMORY_PHASE', isPlaying: false }, '*');
                 } catch(e) {}
                 
                 updateStatsUI();

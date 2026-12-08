@@ -52,39 +52,74 @@ class AudioService {
     if (type === 'type') {
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
-        osc.type = 'square'; osc.frequency.setValueAtTime(600, now);
-        gain.gain.setValueAtTime(0.04, now); osc.connect(gain); gain.connect(this.audioCtx.destination);
-        osc.start(now); osc.stop(now+0.05);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(420, now + 0.035);
+        gain.gain.setValueAtTime(0.018, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.035);
     } else if (type === 'hit') {
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
-        osc.type = 'triangle'; osc.frequency.setValueAtTime(400, now); osc.frequency.exponentialRampToValueAtTime(800, now+0.1);
-        gain.gain.setValueAtTime(0.08, now); osc.connect(gain); gain.connect(this.audioCtx.destination);
-        osc.start(now); osc.stop(now+0.15);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.1);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
     } else if (type === 'rotten_penalty') {
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
-        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(100, now);
-        gain.gain.setValueAtTime(0.15, now); osc.connect(gain); gain.connect(this.audioCtx.destination);
-        osc.start(now); osc.stop(now+0.3);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(170, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.1);
+        gain.gain.setValueAtTime(0.025, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
     } else if (type === 'powerup') {
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(800, now); osc.frequency.linearRampToValueAtTime(1500, now+0.3);
-        gain.gain.setValueAtTime(0.15, now); osc.connect(gain); gain.connect(this.audioCtx.destination);
-        osc.start(now); osc.stop(now+0.3);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.linearRampToValueAtTime(1180, now + 0.22);
+        gain.gain.setValueAtTime(0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
     } else if (type === 'fiesta') {
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
-        osc.type = 'square'; osc.frequency.setValueAtTime(300, now); osc.frequency.linearRampToValueAtTime(600, now+0.2);
-        gain.gain.setValueAtTime(0.08, now); osc.connect(gain); gain.connect(this.audioCtx.destination);
-        osc.start(now); osc.stop(now+0.2);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.linearRampToValueAtTime(620, now + 0.16);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
     } else if (type === 'trap_avoid') {
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
-        osc.type = 'sine'; osc.frequency.setValueAtTime(200, now);
-        gain.gain.setValueAtTime(0.08, now); osc.connect(gain); gain.connect(this.audioCtx.destination);
-        osc.start(now); osc.stop(now+0.1);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        gain.gain.setValueAtTime(0.03, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
     } 
     // --- Minesweeper Sounds ---
     else if (type === 'mine_click' || type === 'tile_click') {
@@ -181,16 +216,15 @@ class AudioService {
         osc.connect(gain); gain.connect(this.audioCtx.destination);
         osc.start(now); osc.stop(now + 0.2);
     } else if (type === 'word_invalid' || type === 'failure' || type === 'wrong_answer') {
-        // Gentle soft error buzz (low-pitch non-jarring)
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(140, now);
-        osc.frequency.linearRampToValueAtTime(110, now + 0.15);
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.linearRampToValueAtTime(120, now + 0.12);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
         osc.connect(gain); gain.connect(this.audioCtx.destination);
-        osc.start(now); osc.stop(now + 0.15);
+        osc.start(now); osc.stop(now + 0.12);
     } else if (type === 'knife_hit') {
         // Meaty wooden chop / thud sound
         const snap = this.audioCtx.createOscillator();

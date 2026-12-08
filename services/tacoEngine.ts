@@ -15,18 +15,65 @@ export const DIVERSE_SPEED_TEXTS: string[] = [
   "Deep in the heart of our cells, deoxyribonucleic acid coils into elegant double-helix structures. Encoded within just four chemical bases is the molecular blueprint for every protein that sustains life, testifying to billions of years of biological evolution.",
   "Mount Everest, standing at over eight thousand eight hundred meters above sea level, was formed by the violent collision of the Indian and Eurasian tectonic plates fifty million years ago. Even today, the mighty range continues to climb several millimeters each year as the continental landmasses grind together.",
   "In 1915, Albert Einstein published his general theory of relativity, proposing that gravity is not a traditional force, but rather the curvature of spacetime produced by mass and energy. The historic theory was dramatically confirmed four years later during a total solar eclipse.",
-  "Coral reefs represent some of the most biodiverse and fragile ecosystems on Earth. Though they cover less than one percent of the ocean floor, these bustling marine cities provide shelter, breeding grounds, and sustenance for more than a quarter of all known marine species."
+  "Coral reefs represent some of the most biodiverse and fragile ecosystems on Earth. Though they cover less than one percent of the ocean floor, these bustling marine cities provide shelter, breeding grounds, and sustenance for more than a quarter of all known marine species.",
+  "Street food traditions around the world turn simple local ingredients into unforgettable meals within minutes. From sizzling corn tortillas pressed fresh to order to charred onions and bright lime juice, the balance of heat, crunch, and acidity turns a quick bite into an art form shared on busy corners everywhere.",
+  "Before mechanical clocks ticked in town squares, people measured the passing day by watching shadows stretch across stone sundials or listening to water drip steadily from calibrated bronze vessels. Reliable timekeeping transformed navigation, astronomy, and daily commerce across continents.",
+  "The honeybee performs an intricate figure-eight dance inside the dark hive to tell fellow foragers both the direction and distance of blooming flowers. By referencing the angle of the sun, a single scout can guide hundreds of workers straight to a rich patch of nectar miles away.",
+  "Early personal computers forced enthusiasts to memorize cryptic command prompts and store programs on magnetic cassette tapes. Over a few short decades, graphical interfaces, fiber-optic cables, and pocket-sized processors turned room-sized calculating machines into everyday tools for writing, music, and global connection.",
+  "When woodwind and brass musicians tune together before a concert, they rely on sound waves aligning cleanly in the air. Two notes that sit almost at the same pitch create audible beats, guiding players to adjust their breath and embouchure until the harmony locks into crisp focus.",
+  "Coastal redwood trees soar more than one hundred meters into foggy northern skies, drinking moisture directly through their needles when summer rain grows scarce. Their thick, tannin-rich bark shields them from insects and wildfire, allowing individual giants to stand for over two millennia.",
+  "In chess, the value of a single tempo can outweigh an extra pawn when the king sits exposed in the center. Grandmasters weigh quiet developing moves against sharp sacrifices, searching for hidden tactical motifs ten ply deep while the clock ticks down.",
+  "Paper manufacturing began nearly two thousand years ago using pounded mulberry bark, hemp fibers, and old fishing nets suspended in clear water. Once lifted onto a fine bamboo screen and pressed dry, those humble sheets preserved poetry, legal codes, and maps for generations.",
+  "Jet streams race high in the upper atmosphere like invisible rivers of wind, steering storm systems and shaping seasonal weather patterns below. Airline pilots riding an eastward tailwind can shave more than an hour off long transoceanic flights while burning considerably less fuel.",
+  "Roasting green coffee beans triggers hundreds of complex chemical reactions that transform grassy seeds into rich aromatic flavors. Just thirty seconds of extra heat separates bright citrus acidity from smoky caramel bitterness, rewarding careful attention to temperature and sound.",
+  "A suspension bridge hangs its entire roadway from sweeping steel cables anchored deep into solid bedrock. Because the tension distributes weight gracefully across tall towers, engineers can span wide tidal straits and deep mountain gorges where traditional stone piers could never stand.",
+  "Migrating arctic terns travel from the frozen edge of the North Pole all the way to Antarctic pack ice and back again every single year. Following ocean winds and coastal landmarks, one small seabird may log enough miles in a lifetime to reach the moon and return.",
+  "Typography quietly shapes how effortlessly we read everything from street signs to dense technical manuals. Subtle choices in letter spacing, stroke contrast, and line height guide the eye smoothly across a page without calling attention to themselves.",
+  "In late autumn, deciduous forests stage a brilliant farewell before winter frost arrives. As shorter days halt chlorophyll production, hidden yellow carotenoids and crisp red anthocyanins emerge across maple and oak canopies, painting entire hillsides in warm amber light.",
+  "The compass needle never points truly straight without understanding magnetic declination, the shifting angle between geographic north and Earth's wandering magnetic pole. Skilled backcountry navigators adjust their bearings carefully before setting out across fog-bound ridges.",
+  "Modern touch typing trains muscle memory so thoughts flow onto the screen almost as fast as speech. Keeping wrists relaxed, eyes on the copy ahead, and fingers anchored lightly on the home row builds steady rhythm that outlasts frantic bursts of speed.",
+  "Freshly ground spices release volatile oils the moment they hit a warm skillet. Toasting whole cumin, coriander, and dried chilies for half a minute unlocks deep earthy warmth that pre-ground jars sitting on a pantry shelf can rarely match.",
+  "Satellites orbiting thousands of kilometers overhead rely on atomic clocks accurate to billionths of a second to pinpoint a receiver on the street below. Even tiny relativistic shifts in gravity and speed must be corrected continuously so maps remain precise down to a few meters.",
+  "Public libraries stand as quiet crossroads in bustling neighborhoods, offering free access to novels, repair manuals, archival newspapers, and calm study tables. Generations of curious readers have discovered lifelong passions simply by wandering down an unfamiliar aisle.",
+  "Sailing ships once waited weeks in calm equatorial waters known as the doldrums for a faint breeze to fill their canvas sails. Understanding global trade winds allowed captains to chart sweeping arcs across open oceans rather than fighting headwinds head-on.",
+  "Glassblowers gather molten silica at more than a thousand degrees onto the tip of a hollow steel pipe, turning gravity and steady breath into delicate vessels. Timing every rotation matters because the glowing mass cools from honey-soft to rigid crystal in mere seconds.",
+  "Alpine marmots survive harsh mountain winters by lowering their body temperature and slowing their heartbeat to just a few beats per minute inside deep burrows. When warm spring snowmelt reaches their tunnels, whole colonies emerge to sunbathe on granite boulders.",
+  "Good software debugging resembles detective work more than guesswork. Reproducing an elusive issue reliably, isolating variables one step at a time, and reading exact state transitions turns mysterious glitches into clear, permanent fixes.",
+  "Long before refrigeration existed, cooks preserved crisp harvests through fermentation, sun-drying, and curing with sea salt. Those practical survival methods gave us tangy pickles, aged cheeses, and rich sourdough loaves still prized on modern tables.",
+  "Standing on a quiet desert plateau far from city glare, the band of the Milky Way arches overhead like spilled silver dust. Within minutes of dark adaptation, faint star clusters and passing meteors reveal how vast the night sky truly is."
 ];
 
 let lastTextIndex = -1;
 
-export function getDeterministicSpeedText(): string {
-  let idx = Math.floor(Math.random() * DIVERSE_SPEED_TEXTS.length);
-  if (idx === lastTextIndex && DIVERSE_SPEED_TEXTS.length > 1) {
-    idx = (idx + 1) % DIVERSE_SPEED_TEXTS.length;
+function normalizeTypeableAscii(text: string): string {
+  return text
+    .replace(/[—–]/g, ' - ')
+    .replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+export function getDeterministicSpeedText(excludeTexts?: Set<string>): string {
+  const normalizedPool = DIVERSE_SPEED_TEXTS.map((text, index) => ({
+    index,
+    text: normalizeTypeableAscii(text),
+  }));
+
+  const available = excludeTexts
+    ? normalizedPool.filter((item) => !excludeTexts.has(item.text))
+    : normalizedPool;
+
+  const candidates = available.length > 0 ? available : normalizedPool;
+  let pick = candidates[Math.floor(Math.random() * candidates.length)];
+
+  if (pick.index === lastTextIndex && candidates.length > 1) {
+    const pickPos = candidates.indexOf(pick);
+    pick = candidates[(pickPos + 1) % candidates.length];
   }
-  lastTextIndex = idx;
-  return DIVERSE_SPEED_TEXTS[idx];
+
+  lastTextIndex = pick.index;
+  return pick.text;
 }
 
 const CHEF_CRITIQUES = {
