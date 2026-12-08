@@ -67,7 +67,7 @@ export interface LeaderboardEntry {
   timestamp: any;
   levelReached: number;
   mode: string;
-  accuracy?: number | null; // Specific for Speed Test
+  accuracy?: number | null; // For Speed Test
   sortValue?: number;
 }
 
