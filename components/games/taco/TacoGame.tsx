@@ -23,6 +23,7 @@ import { isMobileDevice } from '../../../utils/device';
 import { LeaderboardWidget } from '../../shared/LeaderboardWidget';
 import WordComponent from './WordComponent';
 import TypingSpeedGame from './TypingSpeedGame';
+import TypewriterGame from './TypewriterGame';
 import { spawnRunnerWord } from './runnerEngine';
 import { StartScreen } from './StartScreen';
 import { GameOverScreen } from './GameOverScreen';
@@ -55,7 +56,13 @@ export default function TacoGame({
   onScreenChange
 }: TacoGameProps) {
   const [screen, setScreenState] = useState<GameScreen>(initialScreen === 'hub' ? 'start' : initialScreen);
-  const [gameMode, setGameMode] = useState<GameMode>(initialScreen === 'playing' ? 'universal' : 'speed-test');
+  const [gameMode, setGameMode] = useState<GameMode>(
+    initialScreen === 'playing'
+      ? 'universal'
+      : initialScreen === 'typewriter-playing'
+      ? 'typewriter'
+      : 'speed-test'
+  );
   
   const [score, setScore] = useState(0); 
   const [sessionHighScore, setSessionHighScore] = useState(0);
@@ -83,6 +90,7 @@ export default function TacoGame({
 
   const [speedTestText, setSpeedTestText] = useState('');
   const [speedTestRunId, setSpeedTestRunId] = useState(0);
+  const [typewriterRunId, setTypewriterRunId] = useState(0);
   const [speedTestResult, setSpeedTestResult] = useState<{wpm: number, cpm: number, accuracy: number, comment: string} | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
@@ -115,6 +123,13 @@ export default function TacoGame({
     if (initialScreen && initialScreen !== 'hub' && initialScreen !== screen) {
       if (initialScreen !== 'speed-test-playing' && initialScreen !== 'paused') {
         setSpeedTestText('');
+      }
+      if (initialScreen === 'typewriter-playing') {
+        setGameMode('typewriter');
+      } else if (initialScreen === 'playing') {
+        setGameMode('universal');
+      } else if (initialScreen === 'speed-test-playing') {
+        setGameMode('speed-test');
       }
       setScreenState(initialScreen);
     }
@@ -378,13 +393,23 @@ export default function TacoGame({
     }
   }, [onScreenChange]);
 
+  const startTypewriter = useCallback(() => {
+    incrementGamePlays('taco_typer');
+    setSpeedTestResult(null);
+    setShowExitConfirm(false);
+    setTypewriterRunId(id => id + 1);
+    setGameMode('typewriter');
+    setScreenState('typewriter-playing');
+    if (onScreenChange) onScreenChange('typewriter-playing');
+  }, [onScreenChange]);
+
   // Ensure direct links/reloads (e.g. #/taco/speed-test-playing) immediately boot a fresh session
   useEffect(() => {
     if (screen === 'speed-test-playing' && !speedTestText && !speedTestBootingRef.current) {
       startSpeedTest();
     } else if (screen === 'playing' && !runnerBootedRef.current) {
       startRunner();
-    } else if (screen === 'speed-test-result' && !speedTestResult) {
+    } else if ((screen === 'speed-test-result' || screen === 'typewriter-result') && !speedTestResult) {
       setScreen('start');
     } else if (screen === 'game-over' && !infoModalText) {
       setScreen('start');
@@ -426,6 +451,30 @@ export default function TacoGame({
     setIsEvaluating(false);
   };
 
+  const finishTypewriter = async (wpm: number, cpm: number, accuracy: number) => {
+    setIsEvaluating(true);
+    const comment = await aiService.generateSpeedComment(wpm, cpm, accuracy);
+    const { title: rankTitle } = await aiService.generateCompetitiveScore(stateRef.current.stats, { wpm, accuracy });
+    if (user) {
+      saveSpeedTestStats(user, wpm, accuracy);
+      const usernameToUse = customUsername || user.displayName || 'Chef';
+      if (usernameToUse) {
+        await saveLeaderboardScore(
+          user,
+          usernameToUse,
+          wpm,
+          rankTitle,
+          stateRef.current.stats,
+          'typewriter',
+          { accuracy }
+        );
+      }
+    }
+    setSpeedTestResult({ wpm, cpm, accuracy, comment });
+    setScreen('typewriter-result');
+    setIsEvaluating(false);
+  };
+
   const gameOver = async (reason: string) => {
     runnerBootedRef.current = false;
     setScreen('game-over');
@@ -451,7 +500,7 @@ export default function TacoGame({
   };
 
   const handleQuitAttempt = () => {
-    if (gameMode === 'speed-test') {
+    if (gameMode === 'speed-test' || gameMode === 'typewriter') {
       setScreen('paused'); 
       setShowExitConfirm(true); 
     } else {
@@ -606,7 +655,7 @@ export default function TacoGame({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (screen === 'speed-test-playing' || screen === 'username-setup' || showExitConfirm || isMobile) return;
+      if (screen === 'speed-test-playing' || screen === 'typewriter-playing' || screen === 'username-setup' || showExitConfirm || isMobile) return;
 
       if (e.key === 'Escape') {
         if (screen === 'playing') {
@@ -657,6 +706,16 @@ export default function TacoGame({
   };
 
   const getContainerStyles = () => {
+    if (gameMode === 'typewriter' && (screen === 'typewriter-playing' || screen === 'paused')) {
+      return {
+        width: '100%',
+        height: '100%',
+        border: 'none',
+        backgroundColor: '#0b0d12',
+        boxSizing: 'border-box' as const,
+      };
+    }
+
     let borderColor = COLORS.gameBorder;
     let boxShadow = '0 0 15px rgba(255, 0, 0, 0.5), inset 0 0 10px rgba(255,255,255,0.1)';
     let animation = shake ? 'shake 0.5s' : '';
@@ -772,8 +831,8 @@ export default function TacoGame({
               <div className="h-full w-full relative">
                 <LeaderboardWidget 
                   className="h-full border-none" 
-                  allowedModes={['speed', 'universal']} 
-                  defaultMode={gameMode === 'universal' ? 'universal' : 'speed'} 
+                  allowedModes={['speed', 'typewriter', 'universal']} 
+                  defaultMode={gameMode === 'universal' ? 'universal' : gameMode === 'typewriter' ? 'typewriter' : 'speed'} 
                   onCollapse={() => {
                     setIsLeaderboardCollapsed(true);
                     localStorage.setItem('taco_leaderboard_collapsed', 'true');
@@ -815,8 +874,8 @@ export default function TacoGame({
             >
               <LeaderboardWidget 
                 className="h-full border-none" 
-                allowedModes={['speed', 'universal']} 
-                defaultMode={gameMode === 'universal' ? 'universal' : 'speed'} 
+                allowedModes={['speed', 'typewriter', 'universal']} 
+                defaultMode={gameMode === 'universal' ? 'universal' : gameMode === 'typewriter' ? 'typewriter' : 'speed'} 
                 onClose={() => setShowMobileLeaderboard(false)}
               />
             </div>
@@ -874,6 +933,7 @@ export default function TacoGame({
           <StartScreen 
             onRunner={startRunner}
             onSpeedTest={startSpeedTest}
+            onTypewriter={startTypewriter}
             onBackToHub={onBackToHub}
             user={user}
             isGenerating={isGenerating}
@@ -894,6 +954,15 @@ export default function TacoGame({
           />
         )}
 
+        {(screen === 'typewriter-playing' || (screen === 'paused' && gameMode === 'typewriter')) && (
+          <TypewriterGame
+            key={typewriterRunId}
+            onComplete={finishTypewriter}
+            onQuit={handleQuitAttempt}
+            paused={screen === 'paused'}
+          />
+        )}
+
         {screen === 'speed-test-result' && speedTestResult && (
           <SpeedResultScreen 
             wpm={speedTestResult.wpm}
@@ -901,6 +970,18 @@ export default function TacoGame({
             accuracy={speedTestResult.accuracy}
             comment={speedTestResult.comment}
             onRestart={() => startSpeedTest()}
+            onHome={() => setScreen('start')}
+          />
+        )}
+
+        {screen === 'typewriter-result' && speedTestResult && (
+          <SpeedResultScreen
+            title="3D Typewriter Result"
+            wpm={speedTestResult.wpm}
+            cpm={speedTestResult.cpm}
+            accuracy={speedTestResult.accuracy}
+            comment={speedTestResult.comment}
+            onRestart={() => startTypewriter()}
             onHome={() => setScreen('start')}
           />
         )}
@@ -936,7 +1017,7 @@ export default function TacoGame({
             }}
             onCancel={() => {
               setShowExitConfirm(false);
-              setScreen('speed-test-playing');
+              setScreen(gameMode === 'typewriter' ? 'typewriter-playing' : 'speed-test-playing');
             }}
           />
         )}

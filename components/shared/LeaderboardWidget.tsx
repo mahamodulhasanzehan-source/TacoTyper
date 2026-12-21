@@ -158,6 +158,7 @@ export const LeaderboardWidget: React.FC<LeaderboardWidgetProps> = ({
     if (mode === 'iq-test' || mode === 'iq_test') return 'Top Minds';
     if (mode.includes('minesweeper')) return 'Top Defusers';
     if (mode === 'speed') return 'Fastest Hands';
+    if (mode === 'typewriter') return 'Typewriter Ranks';
     if (mode === 'universal') return 'Runner Ranks';
     if (mode.startsWith('tic_tac_toe')) return 'Tic Tac Toe';
     if (mode.includes('connect_4')) return 'Connect 4';
@@ -168,6 +169,7 @@ export const LeaderboardWidget: React.FC<LeaderboardWidgetProps> = ({
     if (tabLabels && tabLabels[m]) return tabLabels[m];
     if (m === 'universal') return 'RUNNER';
     if (m === 'speed') return 'SPEED';
+    if (m === 'typewriter') return '3D';
     if (m.startsWith('minesweeper-')) return m.replace('minesweeper-', '').toUpperCase();
     if (m.startsWith('tic_tac_toe-')) return m.replace('tic_tac_toe-', '').toUpperCase();
     if (m.startsWith('wordle-')) return `${m.replace('wordle-', '')}L`;
@@ -352,7 +354,7 @@ export const LeaderboardWidget: React.FC<LeaderboardWidgetProps> = ({
                         {getScoreLabel()}
                       </span>
                     </div>
-                    {mode === 'speed' && entry.accuracy != null && (
+                    {(mode === 'speed' || mode === 'typewriter') && entry.accuracy != null && (
                       <span
                         className={`text-[8px] font-bold px-1 rounded mt-0.5 ${
                           entry.accuracy < 80 ? 'text-red-400 bg-red-950/50' : 'text-emerald-400 bg-emerald-950/50'

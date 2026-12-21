@@ -69,10 +69,10 @@ async function generateSyntheticGunshot(ctx: AudioContext, type: 'ak47' | 'shotg
 }
 
 const NEW_WEAPON_AUDIO: Record<string, string> = {
-    smg: '/audio/new_mp5.ogg',
-    mac10: '/audio/new_mac10.ogg',
-    as_val: '/audio/new_asval.ogg',
-    krm262: '/audio/new_krm.ogg',
+    smg: '/audio/new_mp5.opus',
+    mac10: '/audio/new_mac10.opus',
+    as_val: '/audio/new_asval.opus',
+    krm262: '/audio/new_krm.opus',
 };
 
 function resolveWeaponAudio(w: any, isSpatial: boolean = false): { buffer: AudioBuffer | null; rate: number; vol: number } {
@@ -180,7 +180,7 @@ export async function decodeSounds() {
         const ab2 = await r2.arrayBuffer();
         globals.buffSniper = await globals.audioCtx.decodeAudioData(ab2);
 
-        const rPistol = await fetch('/audio/pistol_shot.wav');
+        const rPistol = await fetch('/audio/pistol_shot.opus');
         if (rPistol.ok) {
             const abPistol = await rPistol.arrayBuffer();
             globals.buffPistol = await globals.audioCtx.decodeAudioData(abPistol);
@@ -189,13 +189,13 @@ export async function decodeSounds() {
         globals.buffAK47 = await generateSyntheticGunshot(globals.audioCtx, 'ak47');
         globals.buffShotgun = await generateSyntheticGunshot(globals.audioCtx, 'shotgun');
 
-        const rRifle = await fetch('/audio/rifle.ogg');
+        const rRifle = await fetch('/audio/rifle.opus');
         if (rRifle.ok) {
             const abRifle = await rRifle.arrayBuffer();
             globals.buffRifle = await globals.audioCtx.decodeAudioData(abRifle);
         }
 
-        const rMinigun = await fetch('/audio/minigun.ogg');
+        const rMinigun = await fetch('/audio/minigun.opus');
         if (rMinigun.ok) {
             const abMinigun = await rMinigun.arrayBuffer();
             globals.buffMinigun = await globals.audioCtx.decodeAudioData(abMinigun);

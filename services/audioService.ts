@@ -1,15 +1,29 @@
 
 export type SoundType = 
-  | 'type' | 'hit' | 'rotten_penalty' | 'powerup' | 'fiesta' | 'trap_avoid'
+  | 'type' | 'mech_key' | 'mech_space' | 'mech_error' | 'hit' | 'rotten_penalty' | 'powerup' | 'fiesta' | 'trap_avoid'
   | 'mine_click' | 'mine_flag' | 'mine_explode' | 'mine_win'
   | 'tile_click' | 'piece_drop' | 'piece_land' | 'tictac_move'
   | 'success' | 'failure' | 'button_click' | 'word_valid' | 'word_invalid'
   | 'correct_answer' | 'wrong_answer'
   | 'knife_hit' | 'knife_deflect';
 
+const MECH_KEY_URLS = [
+  '/audio/mech/key1.opus',
+  '/audio/mech/key2.opus',
+  '/audio/mech/key3.opus',
+  '/audio/mech/key4.opus',
+  '/audio/mech/key5.opus',
+  '/audio/mech/key6.opus',
+  '/audio/mech/key7.opus',
+  '/audio/mech/key8.opus',
+];
+
 class AudioService {
   private audioCtx: AudioContext | null = null;
   private soundEnabled: boolean = true;
+  private mechBuffers: AudioBuffer[] = [];
+  private mechLoading: Promise<void> | null = null;
+  private lastMechIdx = -1;
 
   private init() {
     if (!this.audioCtx) {
@@ -25,6 +39,54 @@ class AudioService {
 
   setSoundEnabled(enabled: boolean) {
     this.soundEnabled = enabled;
+  }
+
+  preloadMechSounds(): Promise<void> {
+    if (this.mechLoading) return this.mechLoading;
+    if (typeof window === 'undefined') return Promise.resolve();
+
+    this.mechLoading = (async () => {
+      this.init();
+      const ctx = this.audioCtx;
+      if (!ctx) return;
+      const loaded: AudioBuffer[] = [];
+      await Promise.all(
+        MECH_KEY_URLS.map(async (url) => {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) return;
+            const buf = await ctx.decodeAudioData(await res.arrayBuffer());
+            loaded.push(buf);
+          } catch {
+            // Keep synth fallback if unavailable
+          }
+        })
+      );
+      if (loaded.length > 0) this.mechBuffers = loaded;
+    })();
+
+    return this.mechLoading;
+  }
+
+  private playMechSample(volume: number, rate: number) {
+    if (!this.audioCtx || this.mechBuffers.length === 0) return false;
+    let idx = Math.floor(Math.random() * this.mechBuffers.length);
+    if (this.mechBuffers.length > 1 && idx === this.lastMechIdx) {
+      idx = (idx + 1) % this.mechBuffers.length;
+    }
+    this.lastMechIdx = idx;
+
+    const src = this.audioCtx.createBufferSource();
+    src.buffer = this.mechBuffers[idx];
+    src.playbackRate.value = rate;
+
+    const gain = this.audioCtx.createGain();
+    gain.gain.value = volume;
+
+    src.connect(gain);
+    gain.connect(this.audioCtx.destination);
+    src.start(this.audioCtx.currentTime);
+    return true;
   }
 
   playSound(type: SoundType) {
@@ -49,7 +111,41 @@ class AudioService {
       osc.stop(now + decay);
     };
 
-    if (type === 'type') {
+    if (type === 'mech_key' || type === 'mech_space' || type === 'mech_error') {
+        if (!this.mechLoading) this.preloadMechSounds();
+        const jitter = 0.95 + Math.random() * 0.11;
+        if (type === 'mech_space') {
+          if (this.playMechSample(0.42, 0.8 * jitter)) return;
+        } else if (type === 'mech_error') {
+          this.playMechSample(0.28, 0.72 * jitter);
+          const osc = this.audioCtx.createOscillator();
+          const gain = this.audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(165, now);
+          osc.frequency.exponentialRampToValueAtTime(108, now + 0.085);
+          gain.gain.setValueAtTime(0.022, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(this.audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.095);
+          return;
+        } else {
+          if (this.playMechSample(0.38, jitter)) return;
+        }
+        // Fallback crisp click before samples finish decoding
+        const osc = this.audioCtx.createOscillator();
+        const gain = this.audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(type === 'mech_space' ? 280 : 900, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.028);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        osc.connect(gain);
+        gain.connect(this.audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.032);
+    } else if (type === 'type') {
         const osc = this.audioCtx.createOscillator();
         const gain = this.audioCtx.createGain();
         osc.type = 'sine';

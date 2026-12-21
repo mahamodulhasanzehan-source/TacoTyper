@@ -2,7 +2,6 @@ import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { COLORS } from '../../../constants';
 import { audioService } from '../../../services/audioService';
 import { getDeterministicSpeedText } from '../../../services/tacoEngine';
-import { RandomText } from '../../shared/Visuals';
 
 interface TypingSpeedGameProps {
   targetText: string;
@@ -111,6 +110,7 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
     totalKeystrokesRef.current = 0;
     correctKeystrokesRef.current = 0;
     finishedRef.current = false;
+    audioService.preloadMechSounds();
     if (inputRef.current) inputRef.current.focus();
   }, [targetText]);
 
@@ -231,9 +231,9 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
       totalKeystrokesRef.current += 1;
       if (committedSegment === activeTarget) {
         correctKeystrokesRef.current += 1;
-        audioService.playSound('type');
+        audioService.playSound('mech_space');
       } else {
-        audioService.playSound('rotten_penalty');
+        audioService.playSound('mech_error');
       }
 
       const nextCommitted = [...typedWords];
@@ -261,9 +261,9 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
         totalKeystrokesRef.current += 1;
         if (pos < activeTarget.length && added[i] === activeTarget[pos]) {
           correctKeystrokesRef.current += 1;
-          audioService.playSound('type');
+          audioService.playSound('mech_key');
         } else {
-          audioService.playSound('rotten_penalty');
+          audioService.playSound('mech_error');
         }
       }
     }
@@ -348,40 +348,45 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
       className="absolute top-0 left-0 w-full h-full bg-black flex flex-col items-center p-3 md:p-6 pb-4 md:pb-6 z-50 animate-fade-in select-none"
       onClick={() => inputRef.current?.focus()}
     >
-      <div className="w-full max-w-5xl flex items-center justify-between mb-2 md:mb-3 px-1">
-        <h2 className="text-[#f4b400] text-lg md:text-2xl font-bold tracking-wider font-mono">
-          <RandomText text="Speed Chef Mode" />
-        </h2>
+      <div className="w-full max-w-5xl flex items-center justify-between gap-3 md:gap-6 mb-2 border-2 border-[#333] px-3 md:px-4 pt-2 pb-1.5 bg-[#111] rounded-lg relative overflow-hidden">
+        <div className="absolute top-0 left-0 right-0 h-[3px] bg-neutral-900 pointer-events-none">
+          <div
+            className="h-full bg-red-500 transition-[width] duration-300 ease-linear"
+            style={{ width: `${Math.min(100, Math.max(0, ((60 - timeLeft) / 60) * 100))}%` }}
+          />
+        </div>
+
+        <div className="flex flex-1 items-center justify-around gap-3 md:gap-6 text-sm md:text-lg">
+          <div className="flex flex-col items-center leading-tight">
+            <span className="text-[#888] text-[9px] md:text-[10px] tracking-wider">TIME</span>
+            <span className={`font-mono font-bold ${timeLeft < 10 ? 'text-red-500 animate-pulse' : 'text-white'}`}>{timeLeft}s</span>
+          </div>
+          <div className="flex flex-col items-center leading-tight">
+            <span className="text-[#888] text-[9px] md:text-[10px] tracking-wider">NET WPM</span>
+            <span className="font-mono font-bold text-[#4facfe]">{wpm}</span>
+          </div>
+          <div className="flex flex-col items-center leading-tight">
+            <span className="text-[#888] text-[9px] md:text-[10px] tracking-wider">CPM</span>
+            <span className="font-mono font-bold text-[#e55934]">{cpm}</span>
+          </div>
+        </div>
+
         <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             onQuit();
           }}
-          className="text-xs md:text-sm text-[#888] hover:text-white px-3 py-1 rounded border border-[#333] hover:border-[#666] transition-colors uppercase font-mono cursor-pointer"
+          className="shrink-0 text-[10px] md:text-xs text-[#aaa] hover:text-white px-2.5 py-1 rounded border border-[#333] hover:border-red-500/70 bg-black/50 transition-colors uppercase font-mono cursor-pointer"
         >
           ESC / Quit
         </button>
       </div>
 
-      <div className="w-full max-w-5xl flex gap-4 md:gap-8 justify-around mb-2 md:mb-3 text-base md:text-xl border-2 md:border-4 border-[#333] p-2.5 md:p-3.5 bg-[#111] rounded-lg">
-        <div className="flex flex-col items-center">
-          <span className="text-[#888] text-[10px] md:text-xs tracking-wider mb-0.5">TIME</span>
-          <span className={`font-mono font-bold ${timeLeft < 10 ? 'text-red-500 animate-pulse' : 'text-white'}`}>{timeLeft}s</span>
-        </div>
-        <div className="flex flex-col items-center">
-          <span className="text-[#888] text-[10px] md:text-xs tracking-wider mb-0.5">NET WPM</span>
-          <span className="font-mono font-bold text-[#4facfe]">{wpm}</span>
-        </div>
-        <div className="flex flex-col items-center">
-          <span className="text-[#888] text-[10px] md:text-xs tracking-wider mb-0.5">CPM</span>
-          <span className="font-mono font-bold text-[#e55934]">{cpm}</span>
-        </div>
-      </div>
-
       <div
         ref={textContainerRef}
-        className="w-full max-w-5xl flex-1 min-h-0 bg-[#0d0d0d] border-2 md:border-4 border-white/80 rounded-lg p-3 md:p-6 overflow-y-auto leading-relaxed md:leading-loose text-base sm:text-lg md:text-2xl lg:text-3xl font-mono relative shadow-[0_0_25px_rgba(255,255,255,0.06)] cursor-text select-text"
-        style={{ fontFamily: 'monospace' }}
+        className="w-full max-w-5xl flex-1 min-h-0 bg-[#0d0d0d] border-2 md:border-4 border-white/80 rounded-lg p-3 md:p-5 overflow-y-auto leading-relaxed md:leading-loose text-[1.1rem] sm:text-[1.2375rem] md:text-[1.65rem] lg:text-[2.0625rem] relative shadow-[0_0_25px_rgba(255,255,255,0.06)] cursor-text select-text"
+        style={{ fontFamily: '"Comic Sans MS", "Comic Sans", "Comic Neue", cursive, sans-serif' }}
         onClick={() => inputRef.current?.focus()}
       >
         {targetWords.length > 0 ? (
@@ -406,8 +411,8 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
         autoFocus
       />
 
-      <div className="mt-2 md:mt-3 text-[#777] text-xs md:text-sm text-center font-mono">
-        Start typing to begin • Space advances to next word • ESC to Quit
+      <div className="mt-1.5 text-[#777] text-xs md:text-sm text-center font-mono">
+        Start typing to begin • Space advances to next word
       </div>
     </div>
   );

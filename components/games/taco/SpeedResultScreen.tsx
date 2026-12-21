@@ -7,6 +7,7 @@ export interface SpeedResultProps {
   cpm: number;
   accuracy: number;
   comment: string;
+  title?: string;
   onRestart: () => void;
   onHome?: () => void;
 }
@@ -16,13 +17,14 @@ export const SpeedResultScreen: React.FC<SpeedResultProps> = ({
   cpm,
   accuracy,
   comment,
+  title = 'Speed Test Result',
   onRestart,
   onHome,
 }) => (
   <Overlay>
     <div className="w-full max-w-md my-auto py-2">
       <RandomReveal className="bg-[#111] border-2 sm:border-4 border-[#4facfe] p-4 sm:p-6 text-center w-full rounded-lg shadow-2xl">
-        <h2 className="text-xl sm:text-2xl text-[#4facfe] font-bold mb-3 tracking-wide">Speed Test Result</h2>
+        <h2 className="text-xl sm:text-2xl text-[#4facfe] font-bold mb-3 tracking-wide">{title}</h2>
 
         <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-3">
           <div className="bg-[#222] p-2.5 rounded">

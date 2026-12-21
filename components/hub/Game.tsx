@@ -33,7 +33,7 @@ const parseHashRoute = (hashStr: string): { app: AppId; screen: GameScreen } => 
   if (clean.startsWith('taco/')) {
     const sub = clean.replace('taco/', '');
     const validScreens: GameScreen[] = [
-      'hub', 'start', 'playing', 'speed-test-playing', 'speed-test-result', 'paused', 'game-over',
+      'hub', 'start', 'playing', 'speed-test-playing', 'speed-test-result', 'typewriter-playing', 'typewriter-result', 'paused', 'game-over',
     ];
     if (validScreens.includes(sub as GameScreen)) {
       return { app: 'taco', screen: sub as GameScreen };

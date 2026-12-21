@@ -18,10 +18,12 @@ export type GameScreen =
   | 'playing' 
   | 'speed-test-playing'
   | 'speed-test-result'
+  | 'typewriter-playing'
+  | 'typewriter-result'
   | 'paused' 
   | 'game-over';
 
-export type GameMode = 'universal' | 'speed-test';
+export type GameMode = 'universal' | 'speed-test' | 'typewriter';
 export type PlayStyle = 'unrated' | 'competitive';
 
 export type StreakState = 'normal' | 'fiesta' | 'spicy';
