@@ -1,3 +1,5 @@
+import { EXTRA_TYPEWRITER_PASSAGES } from './typewriterPassagesExtra';
+
 export const TYPEWRITER_PASSAGES: string[] = [
   'The morning sun came up fast and warmed the quiet street.',
   'She picked up her warm coffee and looked out the window.',
@@ -35,6 +37,7 @@ export const TYPEWRITER_PASSAGES: string[] = [
   'Fast hands come from smooth habits built one word at a time.',
   'Rain tapped softly on the glass while the house stayed warm.',
   'She opened the front door and saw a bright blue sky outside.',
+  ...EXTRA_TYPEWRITER_PASSAGES,
 ];
 
 let lastPassageIndex = -1;

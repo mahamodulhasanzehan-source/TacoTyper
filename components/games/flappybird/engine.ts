@@ -135,7 +135,7 @@ function triggerCrash(world: FlappyWorld, hitGroundImmediately: boolean, callbac
     callbacks.onPhaseChange('GAME_OVER');
     callbacks.onGameOver(world.score);
   } else {
-    world.bird.vy = Math.max(0, world.bird.vy);
+    world.bird.vy = -125;
     world.phase = 'CRASHING';
     world.crashTimer = 0;
     flappyAudio.playDie();
@@ -143,43 +143,49 @@ function triggerCrash(world: FlappyWorld, hitGroundImmediately: boolean, callbac
   }
 }
 
+function circleIntersectsRect(
+  cx: number,
+  cy: number,
+  r: number,
+  rx: number,
+  ry: number,
+  rw: number,
+  rh: number
+): boolean {
+  const closestX = Math.max(rx, Math.min(cx, rx + rw));
+  const closestY = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy < r * r;
+}
+
 function checkPipeCollision(world: FlappyWorld): boolean {
   const b = world.bird;
-  // Slightly forgiving ellipse/box inset matching original Flappy Bird feel
-  const hitLeft = b.x + 4;
-  const hitRight = b.x + BIRD_W - 4;
-  const hitTop = b.y + 3;
-  const hitBottom = b.y + BIRD_H - 3;
+  // True circle hitbox centered on the bird body so pipe corners never feel unfair
+  const cx = b.x + BIRD_W * 0.5;
+  const cy = b.y + BIRD_H * 0.5;
+  const r = 10;
 
   for (const pipe of world.pipes) {
-    const capLeft = pipe.x - 2;
-    const capRight = pipe.x + PIPE_W + 2;
-    if (hitRight <= pipe.x && hitRight <= capLeft) continue;
-    if (hitLeft >= pipe.x + PIPE_W && hitLeft >= capRight) continue;
+    if (cx + r < pipe.x - 4 || cx - r > pipe.x + PIPE_W + 4) continue;
 
     const topPipeBottom = pipe.gapY - PIPE_GAP / 2;
     const bottomPipeTop = pipe.gapY + PIPE_GAP / 2;
 
-    // Top pipe shaft + lip (extends above y=0 so bird cannot fly over)
-    if (hitTop < topPipeBottom) {
-      const overlapsShaft = hitRight > pipe.x && hitLeft < pipe.x + PIPE_W;
-      const overlapsLip =
-        hitTop < topPipeBottom &&
-        hitBottom > topPipeBottom - PIPE_CAP_H &&
-        hitRight > capLeft &&
-        hitLeft < capRight;
-      if (overlapsShaft || overlapsLip) return true;
+    // Top shaft & cap lip (extends well above ceiling)
+    if (
+      circleIntersectsRect(cx, cy, r, pipe.x, -60, PIPE_W, Math.max(0, topPipeBottom - PIPE_CAP_H + 60)) ||
+      circleIntersectsRect(cx, cy, r, pipe.x - 3, topPipeBottom - PIPE_CAP_H, PIPE_W + 6, PIPE_CAP_H)
+    ) {
+      return true;
     }
 
-    // Bottom pipe shaft + lip
-    if (hitBottom > bottomPipeTop) {
-      const overlapsShaft = hitRight > pipe.x && hitLeft < pipe.x + PIPE_W;
-      const overlapsLip =
-        hitBottom > bottomPipeTop &&
-        hitTop < bottomPipeTop + PIPE_CAP_H &&
-        hitRight > capLeft &&
-        hitLeft < capRight;
-      if (overlapsShaft || overlapsLip) return true;
+    // Bottom shaft & cap lip
+    if (
+      circleIntersectsRect(cx, cy, r, pipe.x, bottomPipeTop + PIPE_CAP_H, PIPE_W, SKY_H) ||
+      circleIntersectsRect(cx, cy, r, pipe.x - 3, bottomPipeTop, PIPE_W + 6, PIPE_CAP_H)
+    ) {
+      return true;
     }
   }
   return false;

@@ -105,10 +105,11 @@ export const saveLeaderboardScore = async (
   mode: string,
   extra?: { accuracy?: number }
 ) => {
-  const isTimeBased = isAscendingMetric(mode);
+  const resolvedMode = mode === 'speed' || mode === 'typewriter' ? 'speed-test' : mode;
+  const isTimeBased = isAscendingMetric(resolvedMode);
   let sortValue = score;
 
-  if (!isTimeBased && (mode === 'standard' || mode === 'infinite' || mode === 'universal')) {
+  if (!isTimeBased && (resolvedMode === 'standard' || resolvedMode === 'infinite' || resolvedMode === 'universal')) {
     sortValue = (stats.levelReached || 1) * 1000 + score;
   }
 
@@ -119,7 +120,7 @@ export const saveLeaderboardScore = async (
   const maxAllowedForUser = isGuest ? 1 : 3;
 
   try {
-    const localLB: LeaderboardEntry[] = JSON.parse(localStorage.getItem(`lb_${mode}`) || '[]');
+    const localLB: LeaderboardEntry[] = JSON.parse(localStorage.getItem(`lb_${resolvedMode}`) || '[]');
     const newEntry: LeaderboardEntry = {
       id: 'local_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
       uid: safeUid,
@@ -128,7 +129,7 @@ export const saveLeaderboardScore = async (
       title,
       stats,
       timestamp: Date.now(),
-      mode,
+      mode: resolvedMode,
       levelReached: stats.levelReached,
       sortValue,
       accuracy: extra?.accuracy || null,
@@ -136,13 +137,13 @@ export const saveLeaderboardScore = async (
 
     localLB.push(newEntry);
     const filtered = filterLeaderboardEntries(localLB, isTimeBased, 25);
-    localStorage.setItem(`lb_${mode}`, JSON.stringify(filtered));
+    localStorage.setItem(`lb_${resolvedMode}`, JSON.stringify(filtered));
   } catch (err) {
     console.warn('Local leaderboard update warning:', err);
   }
 
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent('leaderboard_updated', { detail: { mode } }));
+    window.dispatchEvent(new CustomEvent('leaderboard_updated', { detail: { mode: resolvedMode } }));
   }
 
   if (!db) return;
@@ -155,14 +156,14 @@ export const saveLeaderboardScore = async (
       title,
       stats,
       timestamp: serverTimestamp(),
-      mode,
+      mode: resolvedMode,
       levelReached: stats.levelReached,
       sortValue,
       accuracy: extra?.accuracy || null,
     });
 
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('leaderboard_updated', { detail: { mode } }));
+      window.dispatchEvent(new CustomEvent('leaderboard_updated', { detail: { mode: resolvedMode } }));
     }
   } catch (e) {
     console.warn('Firestore save score warning (playing in guest/local mode):', e);
@@ -170,7 +171,7 @@ export const saveLeaderboardScore = async (
 
   try {
     const lbRef = collection(db, 'leaderboard');
-    const q = query(lbRef, where('uid', '==', safeUid), where('mode', '==', mode));
+    const q = query(lbRef, where('uid', '==', safeUid), where('mode', '==', resolvedMode));
     const snapshot = await getDocs(q);
 
     if (snapshot.docs.length > maxAllowedForUser) {
@@ -199,9 +200,14 @@ export const deleteLeaderboardEntry = async (id: string) => {
 };
 
 export const getLocalLeaderboard = (mode: string = 'competitive'): LeaderboardEntry[] => {
-  const isTimeBased = isAscendingMetric(mode);
+  const resolvedMode = mode === 'speed' || mode === 'typewriter' ? 'speed-test' : mode;
+  const isTimeBased = isAscendingMetric(resolvedMode);
   try {
-    const list = JSON.parse(localStorage.getItem(`lb_${mode}`) || '[]');
+    const list: LeaderboardEntry[] = JSON.parse(localStorage.getItem(`lb_${resolvedMode}`) || '[]');
+    if (resolvedMode === 'speed-test') {
+      const legacy: LeaderboardEntry[] = JSON.parse(localStorage.getItem('lb_typewriter') || '[]');
+      return filterLeaderboardEntries([...list, ...legacy], isTimeBased, 25);
+    }
     return filterLeaderboardEntries(list, isTimeBased, 25);
   } catch {
     return [];
@@ -212,7 +218,7 @@ export const subscribeLeaderboard = (
   mode: string = 'competitive',
   onUpdate: (entries: LeaderboardEntry[]) => void
 ): (() => void) => {
-  const resolvedMode = mode === 'speed' ? 'speed-test' : mode;
+  const resolvedMode = mode === 'speed' || mode === 'typewriter' ? 'speed-test' : mode;
   const isTimeBased = isAscendingMetric(resolvedMode);
 
   const initialLocal = getLocalLeaderboard(resolvedMode);
@@ -224,7 +230,9 @@ export const subscribeLeaderboard = (
 
   try {
     const lbRef = collection(db, 'leaderboard');
-    const q = query(lbRef, where('mode', '==', resolvedMode), limit(100));
+    const q = resolvedMode === 'speed-test'
+      ? query(lbRef, where('mode', 'in', ['speed-test', 'typewriter']), limit(100))
+      : query(lbRef, where('mode', '==', resolvedMode), limit(100));
 
     return onSnapshot(
       q,
@@ -288,7 +296,7 @@ export const subscribeLeaderboard = (
 };
 
 export const getLeaderboard = async (mode: string = 'competitive'): Promise<LeaderboardEntry[]> => {
-  const resolvedMode = mode === 'speed' ? 'speed-test' : mode;
+  const resolvedMode = mode === 'speed' || mode === 'typewriter' ? 'speed-test' : mode;
   const isTimeBased = isAscendingMetric(resolvedMode);
   const local = getLocalLeaderboard(resolvedMode);
 
@@ -296,7 +304,9 @@ export const getLeaderboard = async (mode: string = 'competitive'): Promise<Lead
 
   try {
     const lbRef = collection(db, 'leaderboard');
-    const q = query(lbRef, where('mode', '==', resolvedMode), limit(100));
+    const q = resolvedMode === 'speed-test'
+      ? query(lbRef, where('mode', 'in', ['speed-test', 'typewriter']), limit(100))
+      : query(lbRef, where('mode', '==', resolvedMode), limit(100));
     const snapshot = await getDocs(q);
 
     if (!snapshot || snapshot.empty) return local;

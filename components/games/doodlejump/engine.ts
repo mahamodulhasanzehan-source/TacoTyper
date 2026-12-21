@@ -113,7 +113,7 @@ function createPlatform(world: WorldState, y: number, forcedKind?: PlatformKind)
   };
 }
 
-function maybeSpawnEnemy(world: WorldState, rowY: number) {
+function maybeSpawnEnemy(world: WorldState, rowY: number, safePlat?: Platform) {
   const altitude = Math.max(0, world.startY - rowY);
   if (altitude < 750) return;
 
@@ -140,8 +140,14 @@ function maybeSpawnEnemy(world: WorldState, rowY: number) {
   };
 
   const s = specs[kind];
-  const baseX = rand(28, CANVAS_W - s.w - 28);
-  const baseY = rowY - rand(18, 38);
+  let baseX = rand(28, CANVAS_W - s.w - 28);
+  if (safePlat) {
+    const platCenter = safePlat.x + safePlat.w / 2;
+    if (Math.abs(baseX + s.w / 2 - platCenter) < 62) {
+      baseX = platCenter > CANVAS_W / 2 ? rand(24, Math.max(30, platCenter - 95 - s.w)) : rand(Math.min(CANVAS_W - s.w - 24, platCenter + 65), CANVAS_W - s.w - 24);
+    }
+  }
+  const baseY = rowY - rand(28, 46);
 
   world.enemies.push({
     id: world.nextId++,
@@ -181,7 +187,7 @@ function generateUpTo(world: WorldState, targetTopY: number) {
       }
     }
 
-    maybeSpawnEnemy(world, nextY);
+    maybeSpawnEnemy(world, nextY, safePlat);
     world.highestGeneratedY = nextY;
   }
 }
@@ -281,14 +287,17 @@ export function fireShot(world: WorldState, targetCanvasX?: number, targetCanvas
     }
   }
 
-  const speed = 760;
+  const muzzleX = noseOriginX + Math.cos(angle) * 16;
+  const muzzleY = noseOriginY + Math.sin(angle) * 16;
+  const speed = 780;
   world.bullets.push({
-    x: noseOriginX + Math.cos(angle) * 14,
-    y: noseOriginY + Math.sin(angle) * 14,
+    x: muzzleX,
+    y: muzzleY,
     vx: Math.cos(angle) * speed,
     vy: Math.sin(angle) * speed,
     r: 4.5,
   });
+  spawnParticles(world, muzzleX, muzzleY, '#d9f99d', 4, 70);
 
   world.player.shootTimer = 0.16;
   world.player.shootAngle = angle;
@@ -487,7 +496,8 @@ export function stepWorld(
 
       if (!overlapsNormal && !overlapsWrapLeft && !overlapsWrapRight) continue;
 
-      if (prevBottom <= plat.y + 10 && currBottom >= plat.y) {
+      const landTol = Math.max(10, p.vy * dt * 1.15);
+      if (prevBottom <= plat.y + landTol && currBottom >= plat.y) {
         if (plat.kind === 'breakable') {
           plat.broken = true;
           doodleAudio.playBreak();

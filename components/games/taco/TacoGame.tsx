@@ -84,7 +84,7 @@ export default function TacoGame({
   const hiddenInputRef = useRef<HTMLInputElement>(null);
 
   const [isLeaderboardCollapsed, setIsLeaderboardCollapsed] = useState(() => {
-    return localStorage.getItem('taco_leaderboard_collapsed') === 'true';
+    return localStorage.getItem('taco_leaderboard_collapsed') !== 'false';
   });
   const [showMobileLeaderboard, setShowMobileLeaderboard] = useState(false);
 
@@ -105,13 +105,23 @@ export default function TacoGame({
   const speedTestBootingRef = useRef(false);
   const runnerBootedRef = useRef(false);
 
+  const clearRunnerWords = useCallback(() => {
+    stateRef.current.fallingWords = [];
+    stateRef.current.activeWordId = null;
+    setFallingWords([]);
+    setActiveWordId(null);
+  }, []);
+
   const setScreen = useCallback((scr: GameScreen) => {
     if (scr !== 'speed-test-playing' && scr !== 'paused') {
       setSpeedTestText('');
     }
+    if (scr === 'start' || scr === 'speed-test-playing' || scr === 'typewriter-playing' || scr === 'game-over') {
+      clearRunnerWords();
+    }
     setScreenState(scr);
     if (onScreenChange) onScreenChange(scr);
-  }, [onScreenChange]);
+  }, [clearRunnerWords, onScreenChange]);
 
   useEffect(() => {
     if (initialUsername !== undefined) {
@@ -268,10 +278,18 @@ export default function TacoGame({
     let streakReset = false;
 
     const height = state.gameHeight;
+    const minVerticalGap = window.innerWidth < 768 ? 42 : 50;
     const nextWords: WordEntity[] = [];
+    let prevNextY: number | null = null;
 
     state.fallingWords.forEach(w => {
-      const nextY = w.y + (w.speed * 60 * delta);
+      let nextY = w.y + (w.speed * 60 * delta);
+      if (prevNextY !== null) {
+        const maxAllowedY = prevNextY - minVerticalGap;
+        if (nextY > maxAllowedY) {
+          nextY = Math.max(w.y, maxAllowedY);
+        }
+      }
       if (nextY >= height - 80) {
         if (w.type === 'normal') {
           state.lives--;
@@ -290,6 +308,7 @@ export default function TacoGame({
         }
       } else {
         nextWords.push({ ...w, y: nextY });
+        prevNextY = nextY;
       }
     });
 
@@ -378,6 +397,8 @@ export default function TacoGame({
     speedTestBootingRef.current = true;
     try {
       incrementGamePlays('taco_typer');
+      runnerBootedRef.current = false;
+      clearRunnerWords();
       setSpeedTestResult(null);
       setIsGenerating(true);
       const text = await aiService.generateSpeedText();
@@ -391,17 +412,19 @@ export default function TacoGame({
       setIsGenerating(false);
       speedTestBootingRef.current = false;
     }
-  }, [onScreenChange]);
+  }, [clearRunnerWords, onScreenChange]);
 
   const startTypewriter = useCallback(() => {
     incrementGamePlays('taco_typer');
+    runnerBootedRef.current = false;
+    clearRunnerWords();
     setSpeedTestResult(null);
     setShowExitConfirm(false);
     setTypewriterRunId(id => id + 1);
     setGameMode('typewriter');
     setScreenState('typewriter-playing');
     if (onScreenChange) onScreenChange('typewriter-playing');
-  }, [onScreenChange]);
+  }, [clearRunnerWords, onScreenChange]);
 
   // Ensure direct links/reloads (e.g. #/taco/speed-test-playing) immediately boot a fresh session
   useEffect(() => {
@@ -465,7 +488,7 @@ export default function TacoGame({
           wpm,
           rankTitle,
           stateRef.current.stats,
-          'typewriter',
+          'speed-test',
           { accuracy }
         );
       }
@@ -477,6 +500,7 @@ export default function TacoGame({
 
   const gameOver = async (reason: string) => {
     runnerBootedRef.current = false;
+    clearRunnerWords();
     setScreen('game-over');
     setInfoModalText(reason);
     const state = stateRef.current;
@@ -505,6 +529,7 @@ export default function TacoGame({
       setShowExitConfirm(true); 
     } else {
       runnerBootedRef.current = false;
+      clearRunnerWords();
       setScreen('start');
     }
   };
@@ -582,7 +607,7 @@ export default function TacoGame({
       state.infiniteConfig.wordsTyped++;
       state.universalConfig.wordCount++;
       if (state.infiniteConfig.wordsTyped % 5 === 0) {
-        state.infiniteConfig.speedMult = Number((state.infiniteConfig.speedMult + 0.15).toFixed(2));
+        state.infiniteConfig.speedMult = Number((state.infiniteConfig.speedMult + 0.12).toFixed(2));
         state.universalConfig.maxWordLength = Math.min(12, 5 + Math.floor(state.universalConfig.wordCount / 5));
         state.universalConfig.forcedWordsLeft = 2;
         addPopup(window.innerWidth / 2 - 50, window.innerHeight / 2, "SPEED UP!", COLORS.warn);
@@ -831,8 +856,8 @@ export default function TacoGame({
               <div className="h-full w-full relative">
                 <LeaderboardWidget 
                   className="h-full border-none" 
-                  allowedModes={['speed', 'typewriter', 'universal']} 
-                  defaultMode={gameMode === 'universal' ? 'universal' : gameMode === 'typewriter' ? 'typewriter' : 'speed'} 
+                  allowedModes={['speed', 'universal']} 
+                  defaultMode={gameMode === 'universal' ? 'universal' : 'speed'} 
                   onCollapse={() => {
                     setIsLeaderboardCollapsed(true);
                     localStorage.setItem('taco_leaderboard_collapsed', 'true');
@@ -874,8 +899,8 @@ export default function TacoGame({
             >
               <LeaderboardWidget 
                 className="h-full border-none" 
-                allowedModes={['speed', 'typewriter', 'universal']} 
-                defaultMode={gameMode === 'universal' ? 'universal' : gameMode === 'typewriter' ? 'typewriter' : 'speed'} 
+                allowedModes={['speed', 'universal']} 
+                defaultMode={gameMode === 'universal' ? 'universal' : 'speed'} 
                 onClose={() => setShowMobileLeaderboard(false)}
               />
             </div>
@@ -916,7 +941,7 @@ export default function TacoGame({
           </div>
         )}
 
-        {fallingWords.map(word => (
+        {gameMode === 'universal' && (screen === 'playing' || screen === 'paused') && fallingWords.map(word => (
           <WordComponent 
             key={word.id} 
             word={word} 
@@ -976,7 +1001,7 @@ export default function TacoGame({
 
         {screen === 'typewriter-result' && speedTestResult && (
           <SpeedResultScreen
-            title="3D Typewriter Result"
+            title="Typewriter Result"
             wpm={speedTestResult.wpm}
             cpm={speedTestResult.cpm}
             accuracy={speedTestResult.accuracy}

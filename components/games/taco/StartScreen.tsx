@@ -50,7 +50,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
             variant="secondary"
             className="w-full hover:scale-105 text-sm sm:text-base py-2.5 sm:py-3 !bg-[#12151a] !border-emerald-500 !text-emerald-300 hover:!bg-[#182026]"
           >
-            3D Typewriter
+            Typewriter
           </Button>
 
           <Button onClick={onRunner} variant="secondary" className="w-full hover:scale-105 text-sm sm:text-base py-2.5 sm:py-3">

@@ -43,7 +43,7 @@ class TypewriterAudio {
       this.crispFilter.gain.value = 3.5;
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = 0.85;
+      this.masterGain.gain.value = 0.935;
 
       this.crispFilter.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);

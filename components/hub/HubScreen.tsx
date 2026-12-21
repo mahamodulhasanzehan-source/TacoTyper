@@ -36,7 +36,7 @@ const HubScreen: React.FC<HubScreenProps> = ({
     const [stats, setStats] = useState<GlobalGameStats | null>(null);
     const [sortedGames, setSortedGames] = useState<GameCardItem[]>([]);
     const [isChatCollapsed, setIsChatCollapsed] = useState(() => {
-        return localStorage.getItem('hub_chat_collapsed') === 'true';
+        return localStorage.getItem('hub_chat_collapsed') !== 'false';
     });
     const [hasUnreadChat, setHasUnreadChat] = useState(false);
 

@@ -3,6 +3,14 @@ import { incrementGamePlays, saveLeaderboardScore } from '../../services/firebas
 import { audioService } from '../../services/audioService';
 import { GameLeaderboardSidebar, MobileLeaderboardButton } from '../shared/GameLeaderboardSidebar';
 import { isMobileDevice } from '../../utils/device';
+import {
+  KNIFE,
+  TOTAL_KNIFE_LENGTH,
+  getCollisionAngleDeg,
+  drawKnifeShape,
+  drawLogTarget,
+  getStageTargetSpeed
+} from './knifeRender';
 
 interface KnifeThrowProps {
   onBackToHub: () => void;
@@ -12,12 +20,12 @@ interface KnifeThrowProps {
 
 interface EmbeddedKnife {
   id: number;
-  angle: number; // Angle in degrees relative to log rotation (0 = pointing straight down when targetAngle is 0)
+  angle: number;
 }
 
 interface FlyingKnife {
   x: number;
-  y: number; // Tip Y position of the knife
+  y: number;
   vx: number;
   vy: number;
   rotation: number;
@@ -25,104 +33,57 @@ interface FlyingKnife {
   isDeflecting: boolean;
 }
 
-// Unified Knife Model Constants
-const KNIFE = {
-  bladeLength: 36,     // Tip to crossguard (y=0 to y=36)
-  bladeWidth: 4.5,     // Half width
-  guardWidth: 8,       // Half width (+/- 8)
-  guardHeight: 4,      // y=36 to y=40
-  handleWidth: 4,      // Half width (+/- 4)
-  handleHeight: 20,    // y=40 to y=60
-  pommelRadius: 3.5,   // Center at y=63.5
-  embedDepth: 12       // Penetration depth into log bark
-};
-const TOTAL_KNIFE_LENGTH = KNIFE.bladeLength + KNIFE.guardHeight + KNIFE.handleHeight + KNIFE.pommelRadius * 2; // ~67px
-const COLLISION_ANGLE_THRESHOLD = 7.0; // Degrees angular clearance required to avoid hitting an existing knife
-
-// Standardized single knife renderer for 100% visual consistency across all states
-function drawKnifeShape(ctx: CanvasRenderingContext2D, alpha: number = 1) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-
-  // 1. Pointed Blade (Polished Two-Tone Steel)
-  // Shadowed blade half
-  ctx.fillStyle = '#94a3b8';
-  ctx.beginPath();
-  ctx.moveTo(0, 0); // Tip
-  ctx.lineTo(-KNIFE.bladeWidth, KNIFE.bladeLength);
-  ctx.lineTo(0, KNIFE.bladeLength);
-  ctx.closePath();
-  ctx.fill();
-
-  // Highlighted blade half
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.moveTo(0, 0); // Tip
-  ctx.lineTo(KNIFE.bladeWidth, KNIFE.bladeLength);
-  ctx.lineTo(0, KNIFE.bladeLength);
-  ctx.closePath();
-  ctx.fill();
-
-  // Center blade ridge
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(0, KNIFE.bladeLength);
-  ctx.stroke();
-
-  // 2. Metallic Crossguard
-  ctx.fillStyle = '#475569';
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(-KNIFE.guardWidth, KNIFE.bladeLength, KNIFE.guardWidth * 2, KNIFE.guardHeight, 1.5);
-  ctx.fill();
-  ctx.stroke();
-
-  // 3. Ergonomic Crimson Handle
-  ctx.fillStyle = '#e11d48';
-  ctx.beginPath();
-  ctx.roundRect(-KNIFE.handleWidth, KNIFE.bladeLength + KNIFE.guardHeight, KNIFE.handleWidth * 2, KNIFE.handleHeight, 2);
-  ctx.fill();
-
-  // Handle grip ribbing rings
-  ctx.strokeStyle = '#9f1239';
-  ctx.lineWidth = 1.2;
-  const handleStart = KNIFE.bladeLength + KNIFE.guardHeight;
-  for (let y = handleStart + 4; y < handleStart + KNIFE.handleHeight - 2; y += 4.2) {
-    ctx.beginPath();
-    ctx.moveTo(-KNIFE.handleWidth + 1, y);
-    ctx.lineTo(KNIFE.handleWidth - 1, y);
-    ctx.stroke();
-  }
-
-  // 4. Brass Pommel
-  ctx.fillStyle = '#fbbf24';
-  ctx.strokeStyle = '#d97706';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(0, handleStart + KNIFE.handleHeight + KNIFE.pommelRadius - 0.5, KNIFE.pommelRadius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.restore();
+interface ImpactRing {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  color: string;
+  life: number;
+  maxLife: number;
 }
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  size: number;
+  len: number;
+  life: number;
+  maxLife: number;
+}
+
+const KnifeIcon: React.FC<{ active: boolean }> = ({ active }) => (
+  <svg
+    width="10"
+    height="22"
+    viewBox="0 0 10 22"
+    className={`transition-all duration-150 ${active ? 'opacity-100 scale-100' : 'opacity-20 scale-90'}`}
+  >
+    <polygon points="5,0 8.5,11 1.5,11" fill={active ? '#e2e8f0' : '#52525b'} />
+    <rect x="0.8" y="11" width="8.4" height="2" rx="0.8" fill={active ? '#64748b' : '#3f3f46'} />
+    <rect x="3" y="13" width="4" height="7" rx="1" fill={active ? '#ef4444' : '#3f3f46'} />
+    <circle cx="5" cy="21" r="1.2" fill={active ? '#cbd5e1' : '#3f3f46'} />
+  </svg>
+);
 
 export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThrowProps) {
   const [stage, setStage] = useState(1);
   const [score, setScore] = useState(0);
-  const [highScore, setHighScore] = useState(() => {
-    return parseInt(localStorage.getItem('knife_throw_high') || localStorage.getItem('knife_flip_high') || '0', 10);
-  });
+  const [highScore, setHighScore] = useState(() =>
+    parseInt(localStorage.getItem('knife_throw_high') || localStorage.getItem('knife_flip_high') || '0', 10)
+  );
+  const [stageQuota, setStageQuota] = useState(7);
   const [knivesLeft, setKnivesLeft] = useState(7);
   const [isGameOver, setIsGameOver] = useState(false);
   const [stageCleared, setStageCleared] = useState(false);
 
   const [isMobile, setIsMobile] = useState(false);
-  const [isLeaderboardCollapsed, setIsLeaderboardCollapsed] = useState(() => {
-    return localStorage.getItem('knife_leaderboard_collapsed') === 'true';
-  });
+  const [isLeaderboardCollapsed, setIsLeaderboardCollapsed] = useState(
+    () => localStorage.getItem('knife_leaderboard_collapsed') !== 'false'
+  );
   const [showMobileLeaderboard, setShowMobileLeaderboard] = useState(false);
 
   useEffect(() => {
@@ -133,33 +94,49 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animRef = useRef<number | null>(null);
 
-  // Target log rotation & smooth physics
   const targetAngle = useRef(0);
   const currentSpeed = useRef(1.4);
-  const desiredSpeed = useRef(1.4);
-  const speedTimer = useRef(0);
+  const stageTimeRef = useRef(0);
+  const stageRef = useRef(stage);
   const embeddedKnives = useRef<EmbeddedKnife[]>([]);
-  const logPunch = useRef(0); // Subtle recoil on knife impact
+  const logPunch = useRef(0);
+  const hitFreezeRef = useRef(0);
+  const shakeRef = useRef(0);
 
-  // Knife in flight & input buffer for rapid tapping
   const flyingKnife = useRef<FlyingKnife | null>(null);
   const throwBuffered = useRef(false);
   const lastThrowTime = useRef(0);
   const isTouchingRef = useRef(false);
   const lastTouchEndTimeRef = useRef(0);
+  const deflectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const stageClearTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const knivesLeftRef = useRef(knivesLeft);
-  knivesLeftRef.current = knivesLeft;
   const isGameOverRef = useRef(isGameOver);
-  isGameOverRef.current = isGameOver;
   const stageClearedRef = useRef(stageCleared);
+  stageRef.current = stage;
+  knivesLeftRef.current = knivesLeft;
+  isGameOverRef.current = isGameOver;
   stageClearedRef.current = stageCleared;
 
-  // Particle impacts (sparks & wood splinters)
-  const particles = useRef<Array<{ x: number; y: number; vx: number; vy: number; color: string; size: number; life: number; maxLife: number }>>([]);
+  const particles = useRef<Particle[]>([]);
+  const rings = useRef<ImpactRing[]>([]);
+
+  const clearPendingTimers = useCallback(() => {
+    if (deflectTimeoutRef.current) {
+      clearTimeout(deflectTimeoutRef.current);
+      deflectTimeoutRef.current = null;
+    }
+    if (stageClearTimeoutRef.current) {
+      clearTimeout(stageClearTimeoutRef.current);
+      stageClearTimeoutRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     incrementGamePlays('knife_flip');
-  }, []);
+    return () => clearPendingTimers();
+  }, [clearPendingTimers]);
 
   useEffect(() => {
     if (!isGameOver || score <= 0) return;
@@ -177,7 +154,9 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
   }, [isGameOver, score, stage, user, username]);
 
   const initStage = useCallback((stg: number) => {
+    clearPendingTimers();
     const quota = Math.min(10, 6 + Math.floor(stg * 0.7));
+    setStageQuota(quota);
     setKnivesLeft(quota);
     knivesLeftRef.current = quota;
     setStageCleared(false);
@@ -187,68 +166,60 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
     flyingKnife.current = null;
     throwBuffered.current = false;
     particles.current = [];
+    rings.current = [];
     logPunch.current = 0;
+    hitFreezeRef.current = 0;
+    shakeRef.current = 0;
+    stageTimeRef.current = 0;
 
-    // Generate pre-embedded obstacle knives
     const obstacles: EmbeddedKnife[] = [];
     const obstacleCount = Math.min(4, Math.floor((stg - 1) / 2));
     for (let i = 0; i < obstacleCount; i++) {
-      let ang = (360 / Math.max(1, obstacleCount)) * i + (Math.random() * 20 - 10);
-      ang = (ang % 360 + 360) % 360;
-      if (Math.min(ang, 360 - ang) < 22) {
-        ang = (ang + 35) % 360;
+      let ang = (360 / Math.max(1, obstacleCount)) * i + (Math.random() * 16 - 8);
+      ang = ((ang % 360) + 360) % 360;
+      if (Math.min(ang, 360 - ang) < 28) {
+        ang = (ang + 38) % 360;
       }
-      obstacles.push({ id: Math.random(), angle: ang });
+      obstacles.push({ id: i + Math.random(), angle: ang });
     }
     embeddedKnives.current = obstacles;
-
-    const baseDir = stg % 2 === 0 ? -1 : 1;
-    const baseRate = 1.3 + Math.min(stg * 0.1, 1.1);
-    desiredSpeed.current = baseDir * baseRate;
-    currentSpeed.current = baseDir * baseRate;
-    speedTimer.current = 0;
-  }, []);
+    currentSpeed.current = getStageTargetSpeed(stg, 0);
+  }, [clearPendingTimers]);
 
   useEffect(() => {
     initStage(stage);
   }, [stage, initStage]);
 
   const resetGame = () => {
+    clearPendingTimers();
     setScore(0);
     setStage(1);
     initStage(1);
   };
 
-  // Immediate launch action
   const launchKnife = useCallback(() => {
-    if (isGameOverRef.current || stageClearedRef.current) return;
-    if (knivesLeftRef.current <= 0) return;
+    if (isGameOverRef.current || stageClearedRef.current || knivesLeftRef.current <= 0) return;
 
     const canvas = canvasRef.current;
     const w = canvas ? canvas.width : 400;
     const h = canvas ? canvas.height : 600;
 
-    // Deduct one knife immediately
     knivesLeftRef.current = Math.max(0, knivesLeftRef.current - 1);
     setKnivesLeft(knivesLeftRef.current);
 
-    // Responsive layout calibration: consistent travel distance across phone and desktop
-    const targetRadius = Math.min(65, w * 0.18);
+    const targetRadius = Math.min(68, w * 0.18);
     const playDistance = Math.min(300, Math.max(220, h * 0.46));
     const targetCenterY = Math.max(120, (h - playDistance) * 0.42);
     const readyY = targetCenterY + playDistance;
     const woodSurfaceY = targetCenterY + targetRadius - KNIFE.embedDepth;
     const travelDist = readyY - woodSurfaceY;
 
-    // Fixed, lightning-fast flight time (95ms) for identical speed & reaction on phone & desktop
     const FLIGHT_TIME = 0.095;
-    const vy = -travelDist / FLIGHT_TIME;
-
     flyingKnife.current = {
       x: w / 2,
       y: readyY,
       vx: 0,
-      vy,
+      vy: -travelDist / FLIGHT_TIME,
       rotation: 0,
       rotSpeed: 0,
       isDeflecting: false
@@ -257,28 +228,20 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
     audioService.playSound('piece_drop');
   }, []);
 
-  // Rapid-response tap handler with input buffering & minimal sub-frame deduplication
   const handleThrow = useCallback(() => {
     const now = performance.now();
-    // Guard against simultaneous sub-frame dual triggers (< 35ms) while allowing true high CPS
-    if (now - lastThrowTime.current < 35) {
-      return;
-    }
+    if (now - lastThrowTime.current < 35) return;
     lastThrowTime.current = now;
 
-    if (isGameOverRef.current || stageClearedRef.current) return;
-    if (knivesLeftRef.current <= 0) return;
+    if (isGameOverRef.current || stageClearedRef.current || knivesLeftRef.current <= 0) return;
 
-    // If a knife is currently in flight, buffer this tap so it launches immediately on impact
     if (flyingKnife.current !== null && !flyingKnife.current.isDeflecting) {
       throwBuffered.current = true;
       return;
     }
-
     launchKnife();
   }, [launchKnife]);
 
-  // Pointer event handlers that isolate real touch/mouse actions from touch-release synthetic clicks
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (e.pointerType === 'touch') {
       isTouchingRef.current = true;
@@ -286,20 +249,14 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
       handleThrow();
       return;
     }
-
     if (e.pointerType === 'mouse') {
-      // Reject synthetic mouse events dispatched by the browser when lifting a finger on touchscreens
-      if (isTouchingRef.current || performance.now() - lastTouchEndTimeRef.current < 600) {
-        return;
-      }
+      if (isTouchingRef.current || performance.now() - lastTouchEndTimeRef.current < 600) return;
       if (e.button === 0) {
         e.preventDefault();
         handleThrow();
       }
       return;
     }
-
-    // Pen or other pointer
     if (e.button === 0) {
       e.preventDefault();
       handleThrow();
@@ -313,14 +270,6 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
     }
   }, []);
 
-  const handlePointerCancel = useCallback((e: React.PointerEvent) => {
-    if (e.pointerType === 'touch') {
-      isTouchingRef.current = false;
-      lastTouchEndTimeRef.current = performance.now();
-    }
-  }, []);
-
-  // Main 60FPS Game Loop
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -330,34 +279,38 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
     let lastNow = performance.now();
 
     const render = (now: number) => {
-      const dt = Math.min((now - lastNow) / 1000, 0.04);
+      const rawDt = Math.min((now - lastNow) / 1000, 0.04);
       lastNow = now;
+
+      let dt = rawDt;
+      if (hitFreezeRef.current > 0) {
+        hitFreezeRef.current = Math.max(0, hitFreezeRef.current - rawDt);
+        dt = rawDt * 0.2;
+      }
 
       const w = canvas.width;
       const h = canvas.height;
-      const targetRadius = Math.min(65, w * 0.18);
+      const targetRadius = Math.min(68, w * 0.18);
+      const collisionAngle = getCollisionAngleDeg(targetRadius);
 
-      // Calibrated play distance and target center
       const playDistance = Math.min(300, Math.max(220, h * 0.46));
       const baseY = Math.max(120, (h - playDistance) * 0.42);
-      if (logPunch.current > 0) {
-        logPunch.current = Math.max(0, logPunch.current - dt * 25);
-      }
-      const targetCenter = { x: w / 2, y: baseY - logPunch.current };
+      if (logPunch.current > 0) logPunch.current = Math.max(0, logPunch.current - rawDt * 30);
+      if (shakeRef.current > 0) shakeRef.current = Math.max(0, shakeRef.current - rawDt * 24);
+
+      const shakeX = shakeRef.current > 0 ? (Math.random() - 0.5) * shakeRef.current * 2 : 0;
+      const shakeY = shakeRef.current > 0 ? (Math.random() - 0.5) * shakeRef.current * 2 : 0;
+
+      const targetCenter = { x: w / 2 + shakeX, y: baseY - logPunch.current + shakeY };
       const readyY = baseY + playDistance;
 
-      // Smooth log rotation & speed modulation
-      speedTimer.current += dt;
-      if (speedTimer.current > 3.2) {
-        speedTimer.current = 0;
-        const dir = Math.random() < 0.35 ? -1 : 1;
-        const speedMagnitude = 1.2 + Math.random() * 1.2;
-        desiredSpeed.current = dir * speedMagnitude;
+      if (!isGameOverRef.current && !stageClearedRef.current) {
+        stageTimeRef.current += dt;
+        const desiredSpeed = getStageTargetSpeed(stageRef.current, stageTimeRef.current);
+        currentSpeed.current += (desiredSpeed - currentSpeed.current) * Math.min(1, dt * 4.5);
+        targetAngle.current = (targetAngle.current + currentSpeed.current * (dt * 60)) % 360;
       }
-      currentSpeed.current += (desiredSpeed.current - currentSpeed.current) * Math.min(1, dt * 3.0);
-      targetAngle.current = (targetAngle.current + currentSpeed.current * (dt * 60)) % 360;
 
-      // Update flying knife
       if (flyingKnife.current) {
         const k = flyingKnife.current;
         if (!k.isDeflecting) {
@@ -366,138 +319,158 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
           const pommelContactY = targetCenter.y + targetRadius + (TOTAL_KNIFE_LENGTH - KNIFE.embedDepth - 14);
           const woodSurfaceY = targetCenter.y + targetRadius - KNIFE.embedDepth;
 
-          // Check collision with existing embedded knives along 6 o'clock path
           if (k.y <= pommelContactY) {
             let hitObstacle = false;
             let obstacleDiff = 0;
 
             for (const ek of embeddedKnives.current) {
-              const worldAngle = ((targetAngle.current + ek.angle) % 360 + 360) % 360;
+              const worldAngle = (((targetAngle.current + ek.angle) % 360) + 360) % 360;
               const diff = Math.min(worldAngle, 360 - worldAngle);
-
-              if (diff < COLLISION_ANGLE_THRESHOLD) {
+              if (diff < collisionAngle) {
                 hitObstacle = true;
-                obstacleDiff = (worldAngle > 180 ? -(360 - worldAngle) : worldAngle);
+                obstacleDiff = worldAngle > 180 ? -(360 - worldAngle) : worldAngle;
                 break;
               }
             }
 
             if (hitObstacle) {
-              // CLASH! Blade tip strikes metal handle of stuck knife!
               k.isDeflecting = true;
-              throwBuffered.current = false; // Cancel buffered throw on loss
+              throwBuffered.current = false;
               k.y = pommelContactY;
               const bounceDir = obstacleDiff >= 0 ? 1 : -1;
-              k.vx = bounceDir * (220 + Math.random() * 120);
-              k.vy = 400 + Math.random() * 100;
+              k.vx = bounceDir * (230 + Math.random() * 110);
+              k.vy = 380 + Math.random() * 90;
               k.rotSpeed = bounceDir * (14 + Math.random() * 6);
+              shakeRef.current = 7;
+              hitFreezeRef.current = 0.04;
 
               audioService.playSound('knife_deflect');
               isGameOverRef.current = true;
 
+              rings.current.push({
+                x: k.x,
+                y: pommelContactY,
+                r: 6,
+                maxR: 54,
+                color: '#ef4444',
+                life: 0.35,
+                maxLife: 0.35
+              });
+
               for (let i = 0; i < 20; i++) {
                 const angle = Math.random() * Math.PI * 2;
-                const speed = 120 + Math.random() * 300;
+                const speed = 130 + Math.random() * 320;
                 particles.current.push({
                   x: k.x,
                   y: pommelContactY,
                   vx: Math.cos(angle) * speed,
-                  vy: Math.sin(angle) * speed + 60,
-                  color: Math.random() < 0.3 ? '#ffffff' : '#fbbf24',
-                  size: 2 + Math.random() * 2,
-                  life: 0.55,
-                  maxLife: 0.55
+                  vy: Math.sin(angle) * speed + 40,
+                  color: i % 3 === 0 ? '#ffffff' : '#f87171',
+                  size: 1.8 + Math.random() * 1.8,
+                  len: 6 + Math.random() * 6,
+                  life: 0.5,
+                  maxLife: 0.5
                 });
               }
 
-              setTimeout(() => {
+              deflectTimeoutRef.current = setTimeout(() => {
+                deflectTimeoutRef.current = null;
                 setIsGameOver(true);
-              }, 700);
+              }, 680);
             } else if (k.y <= woodSurfaceY) {
-              // EMBEDDED! Knife cleanly penetrates the wooden log!
               k.y = woodSurfaceY;
-              const impactAngle = (360 - (targetAngle.current % 360)) % 360;
-              embeddedKnives.current.push({
-                id: Math.random(),
-                angle: impactAngle
-              });
+              const impactAngle = ((360 - (targetAngle.current % 360)) % 360 + 360) % 360;
+              embeddedKnives.current.push({ id: Math.random(), angle: impactAngle });
               flyingKnife.current = null;
 
               audioService.playSound('knife_hit');
-              logPunch.current = 3.5;
+              logPunch.current = 4.5;
+              hitFreezeRef.current = 0.025;
+
+              rings.current.push({
+                x: targetCenter.x,
+                y: targetCenter.y + targetRadius - 4,
+                r: 4,
+                maxR: 32,
+                color: '#f8fafc',
+                life: 0.24,
+                maxLife: 0.24
+              });
 
               for (let i = 0; i < 12; i++) {
                 particles.current.push({
                   x: targetCenter.x,
-                  y: targetCenter.y + targetRadius,
-                  vx: (Math.random() - 0.5) * 180,
+                  y: targetCenter.y + targetRadius - 2,
+                  vx: (Math.random() - 0.5) * 210,
                   vy: Math.random() * 140 + 40,
-                  color: Math.random() < 0.5 ? '#92400e' : '#d97706',
-                  size: 2.5 + Math.random() * 2,
-                  life: 0.45,
-                  maxLife: 0.45
+                  color: i % 2 === 0 ? '#c88240' : '#eab372',
+                  size: 2 + Math.random() * 1.8,
+                  len: 5 + Math.random() * 5,
+                  life: 0.42,
+                  maxLife: 0.42
                 });
               }
 
-              // Update Score
               setScore(prev => {
                 const nextScore = prev + 1;
-                setHighScore(h => {
-                  if (nextScore > h) {
+                setHighScore(hs => {
+                  if (nextScore > hs) {
                     localStorage.setItem('knife_throw_high', String(nextScore));
                     return nextScore;
                   }
-                  return h;
+                  return hs;
                 });
                 return nextScore;
               });
 
-              // Check stage clear
               if (knivesLeftRef.current <= 0) {
                 setStageCleared(true);
                 stageClearedRef.current = true;
                 throwBuffered.current = false;
                 audioService.playSound('success');
-                setTimeout(() => {
+                stageClearTimeoutRef.current = setTimeout(() => {
+                  stageClearTimeoutRef.current = null;
                   setStage(s => s + 1);
-                }, 1000);
+                }, 900);
               } else if (throwBuffered.current) {
-                // If user buffered a tap while knife was travelling, fire it instantly!
                 throwBuffered.current = false;
                 launchKnife();
               }
             }
           }
         } else {
-          // Deflecting knife tumbling under gravity
-          k.vy += 950 * dt;
-          k.x += k.vx * dt;
-          k.y += k.vy * dt;
-          k.rotation += k.rotSpeed * dt;
+          k.vy += 980 * rawDt;
+          k.x += k.vx * rawDt;
+          k.y += k.vy * rawDt;
+          k.rotation += k.rotSpeed * rawDt;
         }
       }
 
-      // Update Particles
       for (let i = particles.current.length - 1; i >= 0; i--) {
         const p = particles.current[i];
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += 400 * dt;
-        p.life -= dt;
+        p.x += p.vx * rawDt;
+        p.y += p.vy * rawDt;
+        p.vy += 420 * rawDt;
+        p.life -= rawDt;
         if (p.life <= 0) particles.current.splice(i, 1);
       }
 
-      // --- Render Canvas Scene ---
+      for (let i = rings.current.length - 1; i >= 0; i--) {
+        const ring = rings.current[i];
+        ring.life -= rawDt;
+        const progress = 1 - Math.max(0, ring.life / ring.maxLife);
+        ring.r = ring.maxR * (0.2 + 0.8 * progress);
+        if (ring.life <= 0) rings.current.splice(i, 1);
+      }
+
       ctx.clearRect(0, 0, w, h);
 
-      // Radial background glow
-      const bgGrad = ctx.createRadialGradient(targetCenter.x, targetCenter.y, 20, targetCenter.x, targetCenter.y, h * 0.85);
-      bgGrad.addColorStop(0, '#131d2e');
-      bgGrad.addColorStop(1, '#06080e');
+      const bgGrad = ctx.createRadialGradient(w / 2, baseY, 16, w / 2, baseY, h * 0.85);
+      bgGrad.addColorStop(0, '#18181c');
+      bgGrad.addColorStop(1, '#09090b');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, w, h);
 
-      // Draw Rotating Log & Embedded Knives
       ctx.save();
       ctx.translate(targetCenter.x, targetCenter.y);
       ctx.rotate((targetAngle.current * Math.PI) / 180);
@@ -506,74 +479,52 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
         ctx.save();
         ctx.rotate((knife.angle * Math.PI) / 180);
         ctx.translate(0, targetRadius - KNIFE.embedDepth);
-        drawKnifeShape(ctx);
+        drawKnifeShape(ctx, 1, true);
         ctx.restore();
       });
 
-      // Realistic Wooden Log Trunk
-      ctx.shadowColor = 'rgba(0,0,0,0.6)';
-      ctx.shadowBlur = 20;
-      ctx.fillStyle = '#78350f';
-      ctx.beginPath();
-      ctx.arc(0, 0, targetRadius, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Outer Rough Bark Ring
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#451a03';
-      ctx.lineWidth = 6;
-      ctx.stroke();
-
-      // Annual Growth Rings
-      ctx.strokeStyle = '#92400e';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(0, 0, targetRadius - 14, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#b45309';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(0, 0, targetRadius - 30, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Tree Core Center
-      ctx.fillStyle = '#d97706';
-      ctx.beginPath();
-      ctx.arc(0, 0, 12, 0, Math.PI * 2);
-      ctx.fill();
-
+      drawLogTarget(ctx, targetRadius);
       ctx.restore();
 
-      // Render Active Flying / Deflecting Knife
       if (flyingKnife.current) {
         const k = flyingKnife.current;
         ctx.save();
         ctx.translate(k.x, k.y);
         ctx.rotate(k.rotation);
-
-        if (k.isDeflecting) {
-          ctx.translate(0, -TOTAL_KNIFE_LENGTH / 2);
-        }
-        drawKnifeShape(ctx);
+        if (k.isDeflecting) ctx.translate(0, -TOTAL_KNIFE_LENGTH / 2);
+        drawKnifeShape(ctx, 1, true);
         ctx.restore();
       } else if (knivesLeft > 0 && !isGameOver && !stageCleared) {
-        // Ready knife on launcher platform (positioned at calibrated readyY)
         ctx.save();
-        ctx.translate(targetCenter.x, readyY);
-        drawKnifeShape(ctx);
+        ctx.translate(w / 2, readyY);
+        drawKnifeShape(ctx, 1, true);
         ctx.restore();
       }
 
-      // Draw Sparks & Wood Splinters
+      rings.current.forEach(ring => {
+        const alpha = Math.max(0, ring.life / ring.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.7;
+        ctx.strokeStyle = ring.color;
+        ctx.lineWidth = 2.5 * alpha;
+        ctx.beginPath();
+        ctx.arc(ring.x, ring.y, ring.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
       particles.current.forEach(p => {
         const alpha = Math.max(0, p.life / p.maxLife);
+        const angle = Math.atan2(p.vy, p.vx);
         ctx.save();
         ctx.globalAlpha = alpha;
-        ctx.fillStyle = p.color;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.size;
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - Math.cos(angle) * p.len, p.y - Math.sin(angle) * p.len);
+        ctx.stroke();
         ctx.restore();
       });
 
@@ -586,7 +537,6 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
     };
   }, [launchKnife, knivesLeft, isGameOver, stageCleared]);
 
-  // Dynamic canvas sizing
   useEffect(() => {
     const container = containerRef.current;
     const syncCanvas = () => {
@@ -617,28 +567,18 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
     return () => clearTimeout(timer);
   }, [isLeaderboardCollapsed]);
 
-  // Suppress synthetic mouse emulation on touch release
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-
     const onTouchStart = (e: TouchEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && target.closest('button, [role="button"], a')) {
-        return;
-      }
-      if (e.cancelable) {
-        e.preventDefault();
-      }
+      if (target && target.closest('button, [role="button"], a')) return;
+      if (e.cancelable) e.preventDefault();
     };
-
     container.addEventListener('touchstart', onTouchStart, { passive: false });
-    return () => {
-      container.removeEventListener('touchstart', onTouchStart);
-    };
+    return () => container.removeEventListener('touchstart', onTouchStart);
   }, []);
 
-  // Keyboard controls (Space)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
@@ -651,48 +591,41 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
   }, [handleThrow]);
 
   return (
-    <div
-      className="w-full h-screen flex flex-col bg-[#06080e] text-white select-none overflow-hidden font-sans touch-none"
-    >
-      {/* Header */}
+    <div className="w-full h-screen flex flex-col bg-[#09090b] text-white select-none overflow-hidden font-sans touch-none">
       <header
-        className="flex items-center justify-between px-2 sm:px-4 py-2 bg-neutral-900/95 border-b border-neutral-800 z-20 shrink-0 w-full overflow-hidden gap-1.5 sm:gap-3"
+        className="flex items-center justify-between px-3 sm:px-4 py-2 bg-[#111113] border-b border-neutral-800 z-20 shrink-0 w-full overflow-hidden gap-2"
         onPointerDown={e => e.stopPropagation()}
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 shrink">
+        <div className="flex items-center gap-2 min-w-0 shrink">
           <button
             onClick={onBackToHub}
-            className="px-2 sm:px-2.5 py-1 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg border border-neutral-700 text-neutral-300 whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
+            className="px-2.5 py-1 bg-neutral-900 hover:bg-neutral-800 text-xs font-bold rounded-lg border border-neutral-700 text-neutral-300 hover:text-white whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer"
           >
             <span>←</span>
             <span className="hidden min-[380px]:inline">Hub</span>
           </button>
-          <div className="min-w-0">
-            <h1 className="text-xs sm:text-base font-black tracking-wide text-rose-400 whitespace-nowrap truncate">KNIFE THROW</h1>
-          </div>
+          <h1 className="text-xs sm:text-sm font-black tracking-[0.16em] text-red-400 uppercase whitespace-nowrap truncate">Knife Throw</h1>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <div className="text-right font-mono whitespace-nowrap shrink-0">
-            <span className="text-[9px] text-neutral-400 uppercase font-semibold block leading-tight">STAGE</span>
-            <span className="text-xs sm:text-sm font-black text-rose-400 leading-tight">{stage}</span>
+            <span className="text-[9px] text-neutral-500 uppercase font-semibold block leading-tight">Stage</span>
+            <span className="text-xs sm:text-sm font-black text-sky-400 leading-tight">{stage}</span>
           </div>
           <div className="text-right font-mono whitespace-nowrap shrink-0">
-            <span className="text-[9px] text-neutral-400 uppercase font-semibold block leading-tight">SCORE</span>
+            <span className="text-[9px] text-neutral-500 uppercase font-semibold block leading-tight">Score</span>
             <span className="text-xs sm:text-sm font-black text-white leading-tight">{score}</span>
           </div>
           <div className="text-right font-mono hidden min-[480px]:block whitespace-nowrap shrink-0">
-            <span className="text-[9px] text-neutral-400 uppercase font-semibold block leading-tight">HIGH</span>
+            <span className="text-[9px] text-neutral-500 uppercase font-semibold block leading-tight">Best</span>
             <span className="text-xs sm:text-sm font-black text-emerald-400 leading-tight">{highScore}</span>
           </div>
           <button
             onClick={resetGame}
-            className="px-2 py-1 bg-neutral-800 hover:bg-neutral-700 text-xs font-bold rounded-lg border border-neutral-700 text-neutral-300 cursor-pointer whitespace-nowrap shrink-0"
-            title="Reset Game"
+            className="px-2.5 py-1 bg-neutral-900 hover:bg-neutral-800 text-xs font-bold rounded-lg border border-neutral-700 text-neutral-300 hover:text-white cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span className="hidden sm:inline">Reset</span>
-            <span className="sm:hidden">↺</span>
+            Reset
           </button>
           {isMobile && (
             <MobileLeaderboardButton
@@ -703,69 +636,62 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
         </div>
       </header>
 
-      {/* Main Game & Leaderboard Layout */}
       <div className="flex-1 w-full relative overflow-hidden flex flex-row min-h-0">
-        {/* Main Canvas Area */}
         <div
           ref={containerRef}
           className="flex-1 h-full relative overflow-hidden flex items-center justify-center cursor-pointer touch-none min-w-0"
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerCancel}
+          onPointerCancel={handlePointerUp}
         >
-          <canvas
-            ref={canvasRef}
-            className="w-full h-full block cursor-pointer touch-none pointer-events-none"
-          />
+          <canvas ref={canvasRef} className="w-full h-full block cursor-pointer touch-none pointer-events-none" />
 
-          {/* Left Knives Supply Indicator */}
-          <div className="absolute left-4 bottom-8 flex flex-col-reverse gap-1.5 z-10 pointer-events-none">
-            {Array.from({ length: knivesLeft }).map((_, i) => (
-              <div key={i} className="flex items-center gap-1.5">
-                <span className="text-xs">🗡️</span>
-              </div>
+          <div className="absolute left-4 bottom-6 flex flex-col-reverse gap-1.5 z-10 pointer-events-none">
+            {Array.from({ length: stageQuota }).map((_, i) => (
+              <KnifeIcon key={i} active={i < knivesLeft} />
             ))}
           </div>
 
-          {/* Stage Clear Banner */}
           {stageCleared && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm z-20 pointer-events-none animate-fade-in">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-xs z-20 pointer-events-none">
               <div className="text-center">
-                <span className="text-3xl sm:text-4xl font-black text-emerald-400 tracking-wider uppercase block animate-bounce">
-                  STAGE CLEARED!
+                <span className="text-3xl sm:text-4xl font-black text-emerald-400 tracking-[0.14em] uppercase block">
+                  Stage Clear
                 </span>
-                <span className="text-xs sm:text-sm text-neutral-300 font-mono">Advancing to Stage {stage + 1}...</span>
+                <span className="text-xs sm:text-sm text-neutral-300 font-mono">Next: Stage {stage + 1}</span>
               </div>
             </div>
           )}
 
-          {/* Game Over Modal */}
           {isGameOver && (
             <div
-              className="absolute inset-0 flex items-center justify-center bg-black/85 backdrop-blur-sm z-30 p-4 animate-fade-in"
+              className="absolute inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm z-30 p-4"
               onPointerDown={e => e.stopPropagation()}
               onClick={e => e.stopPropagation()}
             >
-              <div className="bg-neutral-900 border border-neutral-800 p-6 sm:p-8 rounded-2xl max-w-sm w-full text-center shadow-2xl">
-                <div className="text-4xl mb-2">💥🗡️</div>
-                <h2 className="text-2xl font-black text-rose-500 mb-1">KNIFE DEFLECTED!</h2>
-                <p className="text-sm text-neutral-400 mb-4">
-                  You struck an existing blade on the rotating log.
+              <div className="bg-[#121215] border border-neutral-800 p-6 sm:p-8 rounded-xl max-w-sm w-full text-center shadow-2xl">
+                <h2 className="text-2xl font-black text-red-400 tracking-wide uppercase mb-1">Deflected</h2>
+                <p className="text-sm text-neutral-400 mb-5">
+                  Blade struck an embedded knife.
                 </p>
-                <div className="bg-neutral-950 p-4 rounded-xl border border-neutral-800 mb-6 flex justify-around font-mono">
+                <div className="bg-[#09090b] p-4 rounded-lg border border-neutral-800 mb-6 flex justify-around font-mono">
                   <div>
-                    <span className="text-xs text-neutral-400 uppercase font-semibold block">Score</span>
-                    <span className="text-xl font-black text-rose-400">{score}</span>
+                    <span className="text-[10px] text-neutral-500 uppercase font-semibold block">Score</span>
+                    <span className="text-2xl font-black text-red-400">{score}</span>
                   </div>
                   <div>
-                    <span className="text-xs text-neutral-400 uppercase font-semibold block">Stage</span>
-                    <span className="text-xl font-black text-white">{stage}</span>
+                    <span className="text-[10px] text-neutral-500 uppercase font-semibold block">Stage</span>
+                    <span className="text-2xl font-black text-sky-400">{stage}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-neutral-500 uppercase font-semibold block">Best</span>
+                    <span className="text-2xl font-black text-emerald-400">{highScore}</span>
                   </div>
                 </div>
                 <div className="flex gap-2">
                   <button
                     onClick={resetGame}
-                    className="flex-1 py-3 bg-rose-500 hover:bg-rose-400 text-white font-black text-sm tracking-wider uppercase rounded-xl transition-all shadow-lg active:scale-95 cursor-pointer"
+                    className="flex-1 py-3 bg-red-600 hover:bg-red-500 text-white font-black text-sm tracking-wider uppercase rounded-lg transition-colors active:scale-95 cursor-pointer"
                   >
                     Try Again
                   </button>
@@ -795,8 +721,8 @@ export default function KnifeFlipGame({ onBackToHub, user, username }: KnifeThro
         />
       </div>
 
-      <footer className="py-1 px-2 text-center text-[10px] text-neutral-500 border-t border-neutral-900 bg-neutral-950/60 shrink-0">
-        Tap screen, click mouse, or press Spacebar to throw • Don't hit existing knives!
+      <footer className="py-1 px-2 text-center text-[10px] text-neutral-500 border-t border-neutral-900 bg-[#09090b] shrink-0 font-mono">
+        Click, tap, or press Space to throw
       </footer>
     </div>
   );

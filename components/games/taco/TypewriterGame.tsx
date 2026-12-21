@@ -203,7 +203,7 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
       const nextActive = s.upcomingLines.map((text) => ({ text, typed: '' }));
       const picked = pickTypewriterPassage(usedPassagesRef.current);
       usedPassagesRef.current.add(picked);
-      if (usedPassagesRef.current.size > 18) {
+      if (usedPassagesRef.current.size > 100) {
         usedPassagesRef.current.clear();
         usedPassagesRef.current.add(picked);
       }
@@ -433,7 +433,7 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
             <span className="block w-3 h-0.5 bg-red-500" />
           </div>
           <span className="text-xs sm:text-sm font-bold tracking-wider uppercase text-neutral-100 truncate">
-            3D Typewriter
+            Typewriter
           </span>
         </div>
 

@@ -55,7 +55,7 @@ export const GameLeaderboardSidebar: React.FC<GameLeaderboardSidebarProps> = ({
   isPlaying = false
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(() => {
-    return localStorage.getItem(storageKey) === 'true';
+    return localStorage.getItem(storageKey) !== 'false';
   });
 
   const activeModes = allowedModes || [mode];

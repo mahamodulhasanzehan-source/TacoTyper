@@ -8,9 +8,11 @@ export interface HeadChefEvaluation {
 }
 
 import { SPEED_TEST_TEXTS } from '../constants';
+import { EXTRA_SPEED_TEST_TEXTS } from './speedTestTexts';
 
 export const DIVERSE_SPEED_TEXTS: string[] = [
   ...SPEED_TEST_TEXTS,
+  ...EXTRA_SPEED_TEST_TEXTS,
   "The concept of zero as both a placeholder and a numerical value emerged independently across ancient civilizations, notably in Babylonian astronomical tables and Mayan calendars. However, its formalization into mathematical arithmetic occurred in seventh-century India with mathematician Brahmagupta, paving the way for algebra and calculus.",
   "Deep in the heart of our cells, deoxyribonucleic acid coils into elegant double-helix structures. Encoded within just four chemical bases is the molecular blueprint for every protein that sustains life, testifying to billions of years of biological evolution.",
   "Mount Everest, standing at over eight thousand eight hundred meters above sea level, was formed by the violent collision of the Indian and Eurasian tectonic plates fifty million years ago. Even today, the mighty range continues to climb several millimeters each year as the continental landmasses grind together.",

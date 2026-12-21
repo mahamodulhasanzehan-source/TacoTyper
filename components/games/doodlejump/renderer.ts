@@ -29,13 +29,40 @@ function drawNotebookBackground(ctx: CanvasRenderingContext2D, cameraY: number) 
   }
   ctx.stroke();
 
-  // Subtle vertical pink/red notebook margin rule
-  ctx.strokeStyle = 'rgba(235, 145, 145, 0.45)';
+  // Subtle vertical double pink/red notebook margin rule
+  ctx.strokeStyle = 'rgba(235, 130, 130, 0.45)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
   ctx.moveTo(32.5, 0);
   ctx.lineTo(32.5, CANVAS_H);
+  ctx.moveTo(36.5, 0);
+  ctx.lineTo(36.5, CANVAS_H);
   ctx.stroke();
+
+  // Notebook binding punch holes along left spine
+  for (let hy = offsetY + 9; hy <= CANVAS_H; hy += pitch * 3) {
+    ctx.fillStyle = '#e2dcd0';
+    ctx.beginPath();
+    ctx.arc(15, hy, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Subtle warm page edge vignette
+  const edgeGrad = ctx.createRadialGradient(
+    CANVAS_W / 2,
+    CANVAS_H / 2,
+    CANVAS_W * 0.42,
+    CANVAS_W / 2,
+    CANVAS_H / 2,
+    CANVAS_H * 0.72
+  );
+  edgeGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  edgeGrad.addColorStop(1, 'rgba(120, 96, 56, 0.08)');
+  ctx.fillStyle = edgeGrad;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 }
 
 function drawPowerUp(ctx: CanvasRenderingContext2D, plat: Platform, pu: PowerUp) {
@@ -182,19 +209,40 @@ function drawPlatform(ctx: CanvasRenderingContext2D, plat: Platform, cameraY: nu
     border = '#64748b';
   }
 
+  // Soft notebook cast shadow under platform
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.14)';
+  ctx.beginPath();
+  ctx.roundRect(plat.x + 2, plat.y + 3.5, plat.w, plat.h, 7);
+  ctx.fill();
+
   ctx.fillStyle = fill;
   ctx.strokeStyle = border;
   ctx.lineWidth = 2;
   ctx.beginPath();
+  if (plat.kind === 'vanish') ctx.setLineDash([6, 4]);
   ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 7);
   ctx.fill();
   ctx.stroke();
+  ctx.setLineDash([]);
 
   // Top highlight strip
   ctx.fillStyle = highlight;
   ctx.beginPath();
   ctx.roundRect(plat.x + 4, plat.y + 2.2, plat.w - 8, 4, 3);
   ctx.fill();
+
+  if (plat.kind === 'moving') {
+    const dir = plat.vx >= 0 ? 1 : -1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(plat.x + plat.w / 2 - dir * 5, plat.y + 7);
+    ctx.lineTo(plat.x + plat.w / 2 + dir * 2, plat.y + 7);
+    ctx.moveTo(plat.x + plat.w / 2 - dir * 1, plat.y + 4.5);
+    ctx.lineTo(plat.x + plat.w / 2 + dir * 2.5, plat.y + 7);
+    ctx.lineTo(plat.x + plat.w / 2 - dir * 1, plat.y + 9.5);
+    ctx.stroke();
+  }
 
   if (plat.kind === 'breakable') {
     ctx.strokeStyle = '#3b200a';
@@ -431,6 +479,19 @@ function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, cameraY: number, now
   ctx.lineTo(cx + 10, cy + 7);
   ctx.stroke();
 
+  // HP pips for multi-hit monsters
+  if (e.maxHp > 1) {
+    for (let i = 0; i < e.maxHp; i++) {
+      ctx.fillStyle = i < e.hp ? '#ef4444' : 'rgba(15, 23, 42, 0.3)';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx + (i - (e.maxHp - 1) / 2) * 10, sy - 10, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
   ctx.restore();
 }
 
@@ -633,6 +694,17 @@ export function drawDoodler(
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+  }
+
+  // Flight duration arc gauge around Doodler during jetpack/propeller
+  if (p.activePower !== 'none') {
+    const maxDur = p.activePower === 'jetpack' ? 2.85 : 2.6;
+    const ratio = Math.max(0, Math.min(1, p.powerTimer / maxDur));
+    ctx.strokeStyle = p.activePower === 'jetpack' ? 'rgba(249, 115, 22, 0.85)' : 'rgba(37, 99, 235, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+    ctx.stroke();
   }
 
   ctx.restore();
