@@ -21,6 +21,7 @@ const LINE_WORLD_HEIGHT = (PAPER_LINE_HEIGHT / PAPER_CANVAS_H) * PAPER_TOTAL_S;
 
 const FRONT_CAMERA_POS = new THREE.Vector3(0, 3.65, 6.95);
 const FRONT_CAMERA_TARGET = new THREE.Vector3(0, 2.25, -0.52);
+const PAPER_CAMERA_TARGET = new THREE.Vector3(0, 3.02, -0.78);
 
 function detectSoftwareGl(): boolean {
   try {
@@ -64,6 +65,11 @@ export class TypewriterScene {
   private cursorVisible = true;
   private spoolAngle = 0;
   private strikeCount = 0;
+  private mobilePaperFocus = false;
+  private currentCamPos = new THREE.Vector3();
+  private targetCamPos = new THREE.Vector3();
+  private currentCamLook = new THREE.Vector3();
+  private targetCamLook = new THREE.Vector3();
 
   private latestPaperState: PaperRenderState = {
     pastLines: [],
@@ -87,7 +93,7 @@ export class TypewriterScene {
     const w = Math.max(container.clientWidth, 1);
     const h = Math.max(container.clientHeight, 1);
     this.camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 70);
-    this.applyFrontCamera(w, h);
+    this.applyFrontCamera(w, h, true);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
@@ -153,12 +159,45 @@ export class TypewriterScene {
     this.tick();
   }
 
-  private applyFrontCamera(w: number, h: number) {
-    const aspect = w / h;
+  private computeCameraPose(w: number, h: number): { pos: THREE.Vector3; target: THREE.Vector3 } {
+    const aspect = Math.max(w, 1) / Math.max(h, 1);
+    if (this.mobilePaperFocus) {
+      const halfFovRad = (this.camera.fov * Math.PI) / 360;
+      const tanHalfFov = Math.tan(halfFovRad);
+      // Frame mostly the paper sheet (~3.08 units wide centered smoothly near active text) above the phone keyboard
+      const desiredHalfH = Math.max(1.18, 1.54 / Math.max(aspect, 0.55));
+      const dist = desiredHalfH / tanHalfFov;
+      const target = PAPER_CAMERA_TARGET.clone();
+      const pos = new THREE.Vector3(0, target.y + dist * 0.06, target.z + dist * 0.998);
+      return { pos, target };
+    }
+
     const aspectScale = aspect < 1.25 ? Math.min(1.55, 1.25 / aspect) : 1;
     const offset = FRONT_CAMERA_POS.clone().sub(FRONT_CAMERA_TARGET).multiplyScalar(aspectScale);
-    this.camera.position.copy(FRONT_CAMERA_TARGET).add(offset);
-    this.camera.lookAt(FRONT_CAMERA_TARGET);
+    return {
+      pos: FRONT_CAMERA_TARGET.clone().add(offset),
+      target: FRONT_CAMERA_TARGET.clone(),
+    };
+  }
+
+  private applyFrontCamera(w: number, h: number, immediate = false) {
+    const { pos, target } = this.computeCameraPose(w, h);
+    this.targetCamPos.copy(pos);
+    this.targetCamLook.copy(target);
+    if (immediate) {
+      this.currentCamPos.copy(pos);
+      this.currentCamLook.copy(target);
+      this.camera.position.copy(pos);
+      this.camera.lookAt(target);
+    }
+  }
+
+  setMobilePaperFocus(focused: boolean) {
+    if (this.mobilePaperFocus === focused) return;
+    this.mobilePaperFocus = focused;
+    const w = Math.max(this.container.clientWidth, 1);
+    const h = Math.max(this.container.clientHeight, 1);
+    this.applyFrontCamera(w, h, false);
   }
 
   private handleResize() {
@@ -167,7 +206,7 @@ export class TypewriterScene {
     const h = Math.max(this.container.clientHeight, 1);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.applyFrontCamera(w, h);
+    this.applyFrontCamera(w, h, false);
     this.renderer.setSize(w, h);
   }
 
@@ -272,6 +311,22 @@ export class TypewriterScene {
     const now = performance.now();
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
+
+    if (
+      this.currentCamPos.distanceToSquared(this.targetCamPos) > 0.0001 ||
+      this.currentCamLook.distanceToSquared(this.targetCamLook) > 0.0001
+    ) {
+      this.currentCamPos.x = THREE.MathUtils.damp(this.currentCamPos.x, this.targetCamPos.x, 10, dt);
+      this.currentCamPos.y = THREE.MathUtils.damp(this.currentCamPos.y, this.targetCamPos.y, 10, dt);
+      this.currentCamPos.z = THREE.MathUtils.damp(this.currentCamPos.z, this.targetCamPos.z, 10, dt);
+      this.currentCamLook.x = THREE.MathUtils.damp(this.currentCamLook.x, this.targetCamLook.x, 10, dt);
+      this.currentCamLook.y = THREE.MathUtils.damp(this.currentCamLook.y, this.targetCamLook.y, 10, dt);
+      this.currentCamLook.z = THREE.MathUtils.damp(this.currentCamLook.z, this.targetCamLook.z, 10, dt);
+    }
+
+    const followX = this.mobilePaperFocus ? this.currentCarriageX * 0.56 : 0;
+    this.camera.position.set(this.currentCamPos.x + followX, this.currentCamPos.y, this.currentCamPos.z);
+    this.camera.lookAt(this.currentCamLook.x + followX, this.currentCamLook.y, this.currentCamLook.z);
 
     // Cursor blink
     this.cursorBlinkTime += dt;

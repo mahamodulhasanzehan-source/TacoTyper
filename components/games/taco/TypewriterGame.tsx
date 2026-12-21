@@ -112,6 +112,10 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
   const [accuracy, setAccuracy] = useState(100);
   const [passagesDone, setPassagesDone] = useState(0);
   const [started, setStarted] = useState(false);
+  const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false);
+  const [viewportBox, setViewportBox] = useState<{ height: number; top: number } | null>(null);
+  const baseViewportHeightRef = useRef<number>(typeof window !== 'undefined' ? window.innerHeight : 800);
+  const lastWidthRef = useRef<number>(typeof window !== 'undefined' ? window.innerWidth : 400);
 
   onCompleteRef.current = onComplete;
   onQuitRef.current = onQuit;
@@ -268,6 +272,71 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
     };
   }, [syncPaper]);
 
+  // Track mobile soft keyboard via visualViewport + innerHeight to frame mostly the paper above the keyboard
+  useEffect(() => {
+    const evaluateViewport = () => {
+      const vv = window.visualViewport;
+      const vw = vv?.width ?? window.innerWidth;
+      const vh = vv?.height ?? window.innerHeight;
+      const vvTop = vv?.offsetTop ?? 0;
+
+      // Reset baseline when orientation/width changes significantly or viewport grows taller
+      if (Math.abs(vw - lastWidthRef.current) > 80) {
+        lastWidthRef.current = vw;
+        baseViewportHeightRef.current = Math.max(vh, window.innerHeight);
+      } else if (vh > baseViewportHeightRef.current) {
+        baseViewportHeightRef.current = vh;
+      }
+
+      const isTouchOrSmallScreen =
+        window.matchMedia('(pointer: coarse)').matches || vw <= 900 || 'ontouchstart' in window;
+      const baseline = Math.max(baseViewportHeightRef.current, window.screen?.height ? Math.min(window.screen.height, baseViewportHeightRef.current) : 0);
+      const shrinkRatio = baseline > 0 ? vh / baseline : 1;
+      const inputFocused = document.activeElement === inputRef.current;
+
+      const keyboardVisible =
+        isTouchOrSmallScreen &&
+        (shrinkRatio < 0.78 || (inputFocused && vw <= 640 && vh < window.screen.height * 0.74));
+
+      setMobileKeyboardOpen(keyboardVisible);
+      sceneRef.current?.setMobilePaperFocus(keyboardVisible);
+
+      if (keyboardVisible && vv) {
+        setViewportBox({ height: Math.round(vh), top: Math.round(vvTop) });
+      } else {
+        setViewportBox(null);
+      }
+    };
+
+    evaluateViewport();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', evaluateViewport);
+    vv?.addEventListener('scroll', evaluateViewport);
+    window.addEventListener('resize', evaluateViewport);
+
+    const inputEl = inputRef.current;
+    let delayedA = 0;
+    let delayedB = 0;
+    const onFocusChange = () => {
+      window.clearTimeout(delayedA);
+      window.clearTimeout(delayedB);
+      delayedA = window.setTimeout(evaluateViewport, 120);
+      delayedB = window.setTimeout(evaluateViewport, 360);
+    };
+    inputEl?.addEventListener('focus', onFocusChange);
+    inputEl?.addEventListener('blur', onFocusChange);
+
+    return () => {
+      window.clearTimeout(delayedA);
+      window.clearTimeout(delayedB);
+      vv?.removeEventListener('resize', evaluateViewport);
+      vv?.removeEventListener('scroll', evaluateViewport);
+      window.removeEventListener('resize', evaluateViewport);
+      inputEl?.removeEventListener('focus', onFocusChange);
+      inputEl?.removeEventListener('blur', onFocusChange);
+    };
+  }, []);
+
   // Track pause duration accurately
   useEffect(() => {
     if (paused) {
@@ -355,7 +424,14 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
 
   return (
     <div
-      className="relative w-full h-full overflow-hidden bg-[#0b0d12] select-none font-sans"
+      className={`${
+        viewportBox ? 'fixed left-0 right-0 z-40' : 'relative w-full h-full'
+      } overflow-hidden bg-[#0b0d12] select-none font-sans`}
+      style={
+        viewportBox
+          ? { top: `${viewportBox.top}px`, height: `${viewportBox.height}px` }
+          : undefined
+      }
       onClick={focusTyping}
     >
       {/* Isolated WebGL canvas mount */}
@@ -374,8 +450,12 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
         className="opacity-0 absolute -top-10 left-0 w-1 h-1 pointer-events-none"
       />
 
-      {/* Top minimal HUD bar (no backdrop-blur over WebGL, no pulsing dots) */}
-      <div className="pointer-events-none absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 sm:px-5 pt-3 pb-2.5 bg-[#0c0e12]/90 border-b border-neutral-800 overflow-hidden">
+      {/* Top minimal HUD bar (compact during mobile keyboard paper focus) */}
+      <div
+        className={`pointer-events-none absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-3 sm:px-5 bg-[#0c0e12]/90 border-b border-neutral-800 overflow-hidden ${
+          mobileKeyboardOpen ? 'pt-2 pb-1.5' : 'pt-3 pb-2.5'
+        }`}
+      >
         <div className="absolute top-0 left-0 right-0 h-[3px] bg-neutral-900 pointer-events-none">
           <div
             className="h-full bg-red-500 transition-[width] duration-300 ease-linear"
