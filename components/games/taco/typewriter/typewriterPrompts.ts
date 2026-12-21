@@ -40,22 +40,96 @@ export const TYPEWRITER_PASSAGES: string[] = [
   ...EXTRA_TYPEWRITER_PASSAGES,
 ];
 
+const TYPEWRITER_DECK_KEY = 'taco_typewriter_deck_v1';
 let lastPassageIndex = -1;
+let passageDeck: number[] = [];
+
+function shufflePassageIndices(length: number, avoidFirst?: number): number[] {
+  const arr = Array.from({ length }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  if (avoidFirst !== undefined && arr.length > 1 && arr[arr.length - 1] === avoidFirst) {
+    const swapIdx = Math.floor(Math.random() * (arr.length - 1));
+    [arr[arr.length - 1], arr[swapIdx]] = [arr[swapIdx], arr[arr.length - 1]];
+  }
+  return arr;
+}
+
+function loadPassageDeck(poolLength: number): number[] {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(TYPEWRITER_DECK_KEY) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<number>();
+    return parsed.filter((n): n is number => {
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n >= poolLength || seen.has(n)) {
+        return false;
+      }
+      seen.add(n);
+      return true;
+    });
+  } catch {
+    return [];
+  }
+}
+
+function savePassageDeck(deck: number[]): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(TYPEWRITER_DECK_KEY, JSON.stringify(deck));
+    }
+  } catch {
+    // Ignore storage quota/availability errors
+  }
+}
 
 export function pickTypewriterPassage(exclude?: Set<string>): string {
-  const candidates = exclude
-    ? TYPEWRITER_PASSAGES.filter((p) => !exclude.has(p))
-    : TYPEWRITER_PASSAGES;
-  const pool = candidates.length > 0 ? candidates : TYPEWRITER_PASSAGES;
+  const total = TYPEWRITER_PASSAGES.length;
+  if (total === 0) return '';
 
-  let idx = Math.floor(Math.random() * pool.length);
-  if (pool.length > 1 && TYPEWRITER_PASSAGES.indexOf(pool[idx]) === lastPassageIndex) {
-    idx = (idx + 1) % pool.length;
+  if (passageDeck.length === 0) {
+    passageDeck = loadPassageDeck(total);
+  }
+  if (passageDeck.length === 0) {
+    passageDeck = shufflePassageIndices(total, lastPassageIndex);
   }
 
-  const picked = pool[idx];
-  lastPassageIndex = TYPEWRITER_PASSAGES.indexOf(picked);
-  return picked;
+  let pickedIdx = -1;
+  const skipped: number[] = [];
+
+  while (passageDeck.length > 0) {
+    const candidateIdx = passageDeck.pop()!;
+    const candidateText = TYPEWRITER_PASSAGES[candidateIdx];
+    const isExcluded = Boolean(exclude && exclude.has(candidateText));
+    if (!isExcluded && (candidateIdx !== lastPassageIndex || total === 1)) {
+      pickedIdx = candidateIdx;
+      break;
+    }
+    skipped.push(candidateIdx);
+  }
+
+  if (skipped.length > 0) {
+    passageDeck.unshift(...skipped);
+  }
+
+  if (pickedIdx === -1) {
+    passageDeck = shufflePassageIndices(total, lastPassageIndex);
+    const freshIdx = passageDeck.findIndex(
+      (idx) => !exclude || !exclude.has(TYPEWRITER_PASSAGES[idx])
+    );
+    if (freshIdx !== -1) {
+      pickedIdx = passageDeck.splice(freshIdx, 1)[0];
+    } else {
+      pickedIdx = passageDeck.pop() ?? 0;
+    }
+  }
+
+  lastPassageIndex = pickedIdx;
+  savePassageDeck(passageDeck);
+  return TYPEWRITER_PASSAGES[pickedIdx];
 }
 
 export function wrapPassageToLines(text: string, maxCharsPerLine: number): string[] {

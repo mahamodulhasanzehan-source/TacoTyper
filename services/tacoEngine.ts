@@ -45,7 +45,9 @@ export const DIVERSE_SPEED_TEXTS: string[] = [
   "Far from city glare, the silver arch of the Milky Way glows clearly across quiet desert skies."
 ];
 
+const SPEED_DECK_KEY = 'taco_speed_test_deck_v1';
 let lastTextIndex = -1;
+let speedDeck: number[] = [];
 
 function normalizeTypeableAscii(text: string): string {
   return text
@@ -56,26 +58,95 @@ function normalizeTypeableAscii(text: string): string {
     .trim();
 }
 
+function shuffleIndices(length: number, avoidFirst?: number): number[] {
+  const arr = Array.from({ length }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  if (avoidFirst !== undefined && arr.length > 1 && arr[arr.length - 1] === avoidFirst) {
+    const swapIdx = Math.floor(Math.random() * (arr.length - 1));
+    [arr[arr.length - 1], arr[swapIdx]] = [arr[swapIdx], arr[arr.length - 1]];
+  }
+  return arr;
+}
+
+function loadDeck(key: string, poolLength: number): number[] {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(key) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<number>();
+    return parsed.filter((n): n is number => {
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n >= poolLength || seen.has(n)) {
+        return false;
+      }
+      seen.add(n);
+      return true;
+    });
+  } catch {
+    return [];
+  }
+}
+
+function saveDeck(key: string, deck: number[]): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(key, JSON.stringify(deck));
+    }
+  } catch {
+    // Ignore storage quota/availability errors
+  }
+}
+
 export function getDeterministicSpeedText(excludeTexts?: Set<string>): string {
-  const normalizedPool = DIVERSE_SPEED_TEXTS.map((text, index) => ({
-    index,
-    text: normalizeTypeableAscii(text),
-  }));
+  const normalizedPool = DIVERSE_SPEED_TEXTS.map((text) => normalizeTypeableAscii(text));
+  const total = normalizedPool.length;
+  if (total === 0) return '';
 
-  const available = excludeTexts
-    ? normalizedPool.filter((item) => !excludeTexts.has(item.text))
-    : normalizedPool;
-
-  const candidates = available.length > 0 ? available : normalizedPool;
-  let pick = candidates[Math.floor(Math.random() * candidates.length)];
-
-  if (pick.index === lastTextIndex && candidates.length > 1) {
-    const pickPos = candidates.indexOf(pick);
-    pick = candidates[(pickPos + 1) % candidates.length];
+  if (speedDeck.length === 0) {
+    speedDeck = loadDeck(SPEED_DECK_KEY, total);
+  }
+  if (speedDeck.length === 0) {
+    speedDeck = shuffleIndices(total, lastTextIndex);
   }
 
-  lastTextIndex = pick.index;
-  return pick.text;
+  let pickedIdx = -1;
+  const skipped: number[] = [];
+
+  while (speedDeck.length > 0) {
+    const candidateIdx = speedDeck.pop()!;
+    const candidateText = normalizedPool[candidateIdx];
+    const isExcluded = Boolean(excludeTexts && excludeTexts.has(candidateText));
+    if (!isExcluded && (candidateIdx !== lastTextIndex || total === 1)) {
+      pickedIdx = candidateIdx;
+      break;
+    }
+    skipped.push(candidateIdx);
+  }
+
+  // Keep any skipped items for later draws so they aren't lost
+  if (skipped.length > 0) {
+    speedDeck.unshift(...skipped);
+  }
+
+  // If every remaining item in the deck was excluded, reshuffle a fresh deck
+  if (pickedIdx === -1) {
+    speedDeck = shuffleIndices(total, lastTextIndex);
+    const freshIdx = speedDeck.findIndex(
+      (idx) => !excludeTexts || !excludeTexts.has(normalizedPool[idx])
+    );
+    if (freshIdx !== -1) {
+      pickedIdx = speedDeck.splice(freshIdx, 1)[0];
+    } else {
+      pickedIdx = speedDeck.pop() ?? 0;
+    }
+  }
+
+  lastTextIndex = pickedIdx;
+  saveDeck(SPEED_DECK_KEY, speedDeck);
+  return normalizedPool[pickedIdx];
 }
 
 const CHEF_CRITIQUES = {
