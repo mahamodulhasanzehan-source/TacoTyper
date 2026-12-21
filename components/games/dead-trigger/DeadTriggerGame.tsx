@@ -13,6 +13,7 @@ export default function DeadTriggerGame({ onBackToHub }: DeadTriggerGameProps) {
   const showExitPopupRef = useRef(false);
   const wasPointerLockedRef = useRef(false);
   const lastOpenedAtRef = useRef(0);
+  const lastNonEscKeyAtRef = useRef(0);
   const iframeCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -59,9 +60,12 @@ export default function DeadTriggerGame({ onBackToHub }: DeadTriggerGameProps) {
     onBackToHub();
   }, [onBackToHub]);
 
-  const handleEscapeKey = useCallback(
+  const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape') {
+        lastNonEscKeyAtRef.current = performance.now();
+        return;
+      }
       if (e.repeat) return;
 
       // Avoid immediately closing a popup that was just opened by pointerlockchange on the same ESC press
@@ -84,13 +88,13 @@ export default function DeadTriggerGame({ onBackToHub }: DeadTriggerGameProps) {
 
   // Listen on parent window for ESC
   useEffect(() => {
-    window.addEventListener('keydown', handleEscapeKey, true);
+    window.addEventListener('keydown', handleKeyDown, true);
     return () => {
-      window.removeEventListener('keydown', handleEscapeKey, true);
+      window.removeEventListener('keydown', handleKeyDown, true);
       iframeCleanupRef.current?.();
       iframeCleanupRef.current = null;
     };
-  }, [handleEscapeKey]);
+  }, [handleKeyDown]);
 
   const attachIframeListeners = useCallback(() => {
     iframeCleanupRef.current?.();
@@ -104,25 +108,54 @@ export default function DeadTriggerGame({ onBackToHub }: DeadTriggerGameProps) {
       const doc = iframe.contentDocument;
       if (!win || !doc) return;
 
+      let programmaticUnlock = false;
+      let programmaticUnlockTimer: number | null = null;
+      const origExitPointerLock = doc.exitPointerLock?.bind(doc);
+
+      if (origExitPointerLock) {
+        doc.exitPointerLock = () => {
+          programmaticUnlock = true;
+          if (programmaticUnlockTimer !== null) {
+            window.clearTimeout(programmaticUnlockTimer);
+          }
+          programmaticUnlockTimer = window.setTimeout(() => {
+            programmaticUnlock = false;
+            programmaticUnlockTimer = null;
+          }, 150);
+          return origExitPointerLock();
+        };
+      }
+
       const onPointerLockChange = () => {
         const isLocked = Boolean(doc.pointerLockElement);
         if (isLocked) {
           wasPointerLockedRef.current = true;
         } else if (wasPointerLockedRef.current) {
           wasPointerLockedRef.current = false;
-          if (!showExitPopupRef.current) {
+          const wasProgrammatic = programmaticUnlock;
+          programmaticUnlock = false;
+
+          // Only treat pointer-lock exit as ESC when the game didn't call exitPointerLock() itself (e.g. pressing F for shop, death, chat)
+          const recentNonEscKey = performance.now() - lastNonEscKeyAtRef.current < 150;
+          if (!wasProgrammatic && !recentNonEscKey && document.hasFocus() && !showExitPopupRef.current) {
             openPopup();
           }
         }
       };
 
-      win.addEventListener('keydown', handleEscapeKey, true);
+      win.addEventListener('keydown', handleKeyDown, true);
       doc.addEventListener('pointerlockchange', onPointerLockChange);
       win.focus();
 
       iframeCleanupRef.current = () => {
         try {
-          win.removeEventListener('keydown', handleEscapeKey, true);
+          if (programmaticUnlockTimer !== null) {
+            window.clearTimeout(programmaticUnlockTimer);
+          }
+          if (origExitPointerLock) {
+            doc.exitPointerLock = origExitPointerLock;
+          }
+          win.removeEventListener('keydown', handleKeyDown, true);
           doc.removeEventListener('pointerlockchange', onPointerLockChange);
         } catch {
           // Ignore teardown errors if iframe navigated away
@@ -131,7 +164,7 @@ export default function DeadTriggerGame({ onBackToHub }: DeadTriggerGameProps) {
     } catch {
       // Ignore if iframe is not accessible
     }
-  }, [handleEscapeKey, openPopup]);
+  }, [handleKeyDown, openPopup]);
 
   return (
     <div className="w-full h-full relative overflow-hidden bg-black">
