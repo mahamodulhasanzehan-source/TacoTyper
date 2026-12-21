@@ -11,6 +11,7 @@ import {
 } from '../../../types';
 import { audioService } from '../../../services/audioService';
 import { aiService } from '../../../services/aiService';
+import { getDeterministicSpeedText } from '../../../services/tacoEngine';
 import {
   saveGameStats,
   saveSpeedTestStats,
@@ -392,7 +393,7 @@ export default function TacoGame({
     }, 100);
   }, [isMobile, setScreen]);
 
-  const startSpeedTest = useCallback(async () => {
+  const startSpeedTest = useCallback(() => {
     if (speedTestBootingRef.current) return;
     speedTestBootingRef.current = true;
     try {
@@ -400,8 +401,7 @@ export default function TacoGame({
       runnerBootedRef.current = false;
       clearRunnerWords();
       setSpeedTestResult(null);
-      setIsGenerating(true);
-      const text = await aiService.generateSpeedText();
+      const text = getDeterministicSpeedText();
       const cleanText = text.replace(/[\n\r]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
       setSpeedTestText(cleanText);
       setSpeedTestRunId(id => id + 1);
@@ -409,7 +409,6 @@ export default function TacoGame({
       setScreenState('speed-test-playing');
       if (onScreenChange) onScreenChange('speed-test-playing');
     } finally {
-      setIsGenerating(false);
       speedTestBootingRef.current = false;
     }
   }, [clearRunnerWords, onScreenChange]);

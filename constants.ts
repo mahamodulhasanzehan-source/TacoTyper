@@ -22,18 +22,18 @@ export const BOSS_WORD_COUNT = 15;
 export const COMBO_FIESTA = 21;
 export const COMBO_SPICY = 42;
 
-// Speed Test Content (General Literature, Science, and History)
+// Speed Test Content (Short, crisp pre-made passages)
 export const SPEED_TEST_TEXTS = [
-  "In the summer of 1969, humanity took its first tentative footsteps onto another celestial body. When the lunar module Eagle touched down in the Sea of Tranquility, astronauts gazed across a stark, cratered wilderness unchanged for billions of years. That historic achievement proved that with ingenuity and shared purpose, our reach could extend far beyond the cradle of Earth.",
-  "Deep beneath the surface of the world's oceans lies a realm of perpetual darkness, where extraordinary creatures have evolved to generate their own bioluminescent glow. Using chemical reactions involving luciferin and oxygen, deep-sea organisms create flashes of electric blue and emerald light to navigate, lure prey, and communicate across the silent abyssal plains.",
-  "The Library of Alexandria was one of the largest and most significant archives of the ancient world. Conceived as a universal repository for human knowledge, it gathered scrolls covering mathematics, astronomy, medicine, and philosophy from across the Mediterranean. Its legendary collection inspired centuries of scholarly curiosity and preservation.",
-  "Light travels through the vacuum of space at approximately three hundred thousand kilometers per second, serving as the ultimate cosmic speed limit. When we look up at the night sky and observe distant stars, we are peering backward through vast corridors of time, seeing stellar beacons as they existed centuries or even millennia ago.",
-  "Discovered in 1799 near the Nile Delta, the Rosetta Stone provided the master key to deciphering ancient Egyptian hieroglyphs. By presenting the same royal decree in three distinct scripts—Ancient Greek, Demotic, and formal hieroglyphic—it enabled linguists to unlock centuries of forgotten royal annals, religious rituals, and personal letters.",
-  "Tectonic plates float continuously atop the semi-fluid mantle of our planet, drifting only a few centimeters each year. Over epochs, their slow collisions have raised colossal mountain ranges like the Himalayas, opened vast oceanic trenches, and repeatedly assembled and fractured supercontinents like Pangaea.",
-  "The development of the printing press by Johannes Gutenberg in the fifteenth century revolutionized the spread of ideas across the globe. By dramatically reducing the cost and labor required to produce books, movable type democratized literacy, catalyzed scientific exchange, and forever altered the trajectory of human civilization.",
-  "Voyager 1, launched in 1977, carries a gold-plated copper phonograph record containing sounds, music, and imagery representing the diversity of life on Earth. Now traveling through interstellar space over twenty billion kilometers away, this silent emissary carries our collective greeting into the silent cosmic deep.",
-  "The principles of natural selection show how populations adapt over generations in response to environmental challenges. Through subtle genetic variations and reproductive success, living systems have developed marvels of camouflage, extraordinary sensory capabilities, and symbiotic alliances that sustain ecological harmony.",
-  "Volcanic eruptions have sculpted Earth's topography and influenced its atmospheric composition for eons. In 1883, the catastrophic explosion of Krakatoa generated shockwaves that circumnavigated the globe several times, turning skies vivid crimson worldwide and demonstrating the interconnected dynamics of planetary systems."
+  "Morning sunlight spilled across the quiet kitchen table while fresh coffee steamed beside an open notebook.",
+  "Deep below the ocean surface, glowing sea creatures drift through dark water using flashes of blue light.",
+  "Ancient scholars gathered scrolls from distant harbors to build great libraries filled with maps and poetry.",
+  "Starlight travels across empty space for thousands of years before reaching our eyes on a clear night.",
+  "Slow shifts in the crust beneath our feet push mountain peaks higher a few millimeters every year.",
+  "Movable metal type made books affordable and helped new ideas travel quickly from town to town.",
+  "Space probes carry golden records far past the outer planets with music and greetings from home.",
+  "Living creatures adapt slowly over generations through sharp senses, clever camouflage, and steady teamwork.",
+  "Calm habits beat frantic bursts of effort whenever you want clean accuracy and steady typing speed.",
+  "Warm street tacos with crisp onion, fresh cilantro, and cold lime taste best straight off the flat grill."
 ];
 
 // Levels

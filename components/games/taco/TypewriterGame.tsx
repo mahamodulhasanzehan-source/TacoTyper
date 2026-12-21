@@ -178,7 +178,7 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
       const nextActive = s.upcomingLines.map((text) => ({ text, typed: '' }));
       const picked = pickTypewriterPassage(usedPassagesRef.current);
       usedPassagesRef.current.add(picked);
-      if (usedPassagesRef.current.size > 100) {
+      if (usedPassagesRef.current.size > 400) {
         usedPassagesRef.current.clear();
         usedPassagesRef.current.add(picked);
       }

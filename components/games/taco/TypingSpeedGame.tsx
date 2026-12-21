@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { COLORS } from '../../../constants';
 import { audioService } from '../../../services/audioService';
 import { getDeterministicSpeedText } from '../../../services/tacoEngine';
@@ -42,15 +42,12 @@ const calculateWordStats = (
   return { correctChars };
 };
 
-const MIN_LOOKAHEAD_WORDS = 35;
+const MIN_LOOKAHEAD_WORDS = 45;
 
 const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplete, onQuit }) => {
-  const [promptState, setPromptState] = useState<{ words: string[]; paragraphStarts: number[] }>(() => ({
-    words: targetText.trim().split(/\s+/).filter(Boolean),
-    paragraphStarts: [],
-  }));
-  const targetWords = promptState.words;
-  const paragraphStarts = promptState.paragraphStarts;
+  const [targetWords, setTargetWords] = useState<string[]>(() =>
+    targetText.trim().split(/\s+/).filter(Boolean)
+  );
 
   const [wordIndex, setWordIndex] = useState(0);
   const [typedWords, setTypedWords] = useState<string[]>([]);
@@ -74,32 +71,27 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
     if (nextWords.length === 0) return;
 
     usedParagraphsRef.current.add(nextParagraph);
-    setPromptState((prev) => ({
-      words: [...prev.words, ...nextWords],
-      paragraphStarts: [...prev.paragraphStarts, prev.words.length],
-    }));
+    setTargetWords((prev) => [...prev, ...nextWords]);
   }, []);
 
-  // Reset state whenever a new prompt text loads, buffering enough initial text
+  // Reset state whenever a new prompt text loads, stitching enough short passages together
   useEffect(() => {
     const initialWords = targetText.trim().split(/\s+/).filter(Boolean);
     const initialUsed = new Set<string>();
     if (targetText.trim()) {
       initialUsed.add(targetText.trim());
     }
-    const extraStarts: number[] = [];
 
     while (initialWords.length < MIN_LOOKAHEAD_WORDS * 2) {
       const extraParagraph = getDeterministicSpeedText(initialUsed);
       const extraWords = extraParagraph.split(/\s+/).filter(Boolean);
       if (extraWords.length === 0) break;
       initialUsed.add(extraParagraph);
-      extraStarts.push(initialWords.length);
       initialWords.push(...extraWords);
     }
 
     usedParagraphsRef.current = initialUsed;
-    setPromptState({ words: initialWords, paragraphStarts: extraStarts });
+    setTargetWords(initialWords);
     setWordIndex(0);
     setTypedWords([]);
     setCurrentInput('');
@@ -271,8 +263,6 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
     setCurrentInput(boundedVal);
   };
 
-  const paragraphStartSet = useMemo(() => new Set(paragraphStarts), [paragraphStarts]);
-
   const renderWords = () => {
     return targetWords.map((word, wIdx) => {
       const isPast = wIdx < wordIndex;
@@ -282,15 +272,12 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
       const hasWordError = isPast && entered !== word;
 
       return (
-        <React.Fragment key={wIdx}>
-          {paragraphStartSet.has(wIdx) && (
-            <span className="block w-full h-3 md:h-4" aria-hidden="true" />
-          )}
-          <span
-            className={`inline-block whitespace-nowrap mr-2 md:mr-3 my-0.5 ${
-              hasWordError ? 'border-b border-red-500/70' : ''
-            }`}
-          >
+        <span
+          key={wIdx}
+          className={`inline-block whitespace-nowrap mr-2 md:mr-3 my-0.5 ${
+            hasWordError ? 'border-b border-red-500/70' : ''
+          }`}
+        >
           {word.split('').map((char, cIdx) => {
             let color = '#555';
             let bg = 'transparent';
@@ -337,8 +324,7 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
               className="inline-block w-1.5 h-5 md:h-7 align-middle bg-[#f4b400] animate-pulse ml-0.5"
             />
           )}
-          </span>
-        </React.Fragment>
+        </span>
       );
     });
   };
