@@ -461,7 +461,7 @@ export default function TowerStackerGame({ onBackToHub, user, username }: TowerS
             ref={canvasRef}
             width={400}
             height={550}
-            className="rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] border border-neutral-800 touch-none max-w-full max-h-full cursor-pointer"
+            className="h-full w-auto max-w-full max-h-full aspect-[400/550] rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] border border-neutral-800 touch-none cursor-pointer"
           />
 
           {/* Combo / Perfect Announcement */}

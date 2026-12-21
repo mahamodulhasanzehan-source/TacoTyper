@@ -337,7 +337,7 @@ export default function Connect4Game({ user, onBackToHub, username }: Connect4Ga
                 <div className="absolute inset-0 opacity-15 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 50% 50%, #2563eb 2px, transparent 2px)', backgroundSize: '60px 60px' }}></div>
 
                 {/* Top Navigation - Pinned at top */}
-                <div className="flex justify-between items-center w-full max-w-xl shrink-0 pt-1 mb-2 z-10 gap-1.5 sm:gap-2">
+                <div className="flex justify-between items-center w-full max-w-4xl shrink-0 pt-1 mb-2 z-10 gap-1.5 sm:gap-2">
                     <button 
                         onClick={() => {
                             audioService.playSound('button_click');
@@ -374,14 +374,14 @@ export default function Connect4Game({ user, onBackToHub, username }: Connect4Ga
                 </div>
 
             {/* Middle Section: Board & Hover Indicator */}
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-xl my-auto py-1 z-10">
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-4xl my-auto py-1 z-10 min-h-0">
                 {/* Hover Indicator Row */}
                 <div className="flex justify-center w-full max-w-full z-10 mb-1 px-1">
                     <div className="flex gap-1 sm:gap-2 md:gap-2.5 px-2 min-[400px]:px-3 sm:px-4 md:px-5">
                         {Array.from({ length: COLS }).map((_, cIdx) => (
                             <div 
                                 key={`hover-${cIdx}`} 
-                                className="w-[min(10.5vw,42px)] h-[min(10.5vw,42px)] min-w-[28px] min-h-[28px] sm:w-12 sm:h-12 md:w-16 md:h-16 flex items-center justify-center cursor-pointer"
+                                className="w-[min(11.2vw,calc((100vh-235px)/6.6),92px)] h-[min(11.2vw,calc((100vh-235px)/6.6),92px)] min-w-[28px] min-h-[28px] flex items-center justify-center cursor-pointer"
                                 onClick={() => handleColumnClick(cIdx)}
                                 onMouseEnter={() => setHoveredCol(cIdx)}
                                 onMouseLeave={() => setHoveredCol(null)}
@@ -412,7 +412,7 @@ export default function Connect4Game({ user, onBackToHub, username }: Connect4Ga
                                             key={`${rIdx}-${cIdx}`}
                                             onClick={() => handleColumnClick(cIdx)}
                                             onMouseEnter={() => setHoveredCol(cIdx)}
-                                            className="w-[min(10.5vw,42px)] h-[min(10.5vw,42px)] min-w-[28px] min-h-[28px] sm:w-12 sm:h-12 md:w-16 md:h-16 rounded-full flex items-center justify-center cursor-pointer bg-[#050c18] shadow-[inset_0_4px_8px_rgba(0,0,0,0.8)] transition-transform hover:scale-105 active:scale-95 relative"
+                                            className="w-[min(11.2vw,calc((100vh-235px)/6.6),92px)] h-[min(11.2vw,calc((100vh-235px)/6.6),92px)] min-w-[28px] min-h-[28px] rounded-full flex items-center justify-center cursor-pointer bg-[#050c18] shadow-[inset_0_4px_8px_rgba(0,0,0,0.8)] transition-transform hover:scale-105 active:scale-95 relative"
                                         >
                                             {cell && (
                                                 <div 

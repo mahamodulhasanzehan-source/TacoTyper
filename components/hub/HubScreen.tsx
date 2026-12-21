@@ -219,7 +219,7 @@ const HubScreen: React.FC<HubScreenProps> = ({
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-2 sm:gap-3.5 items-center">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 items-stretch">
                             {['taco', 'dead-trigger', 'chess'].map((gameId, index) => {
                                 const foundGame = sortedGames.find(g => g.id === gameId);
                                 if (!foundGame) return null;
@@ -246,7 +246,7 @@ const HubScreen: React.FC<HubScreenProps> = ({
                             <span className="font-mono text-[10px] text-neutral-500">{sortedGames.length} GAMES</span>
                         </div>
 
-                        <div className="grid grid-cols-3 min-[880px]:grid-cols-4 min-[1120px]:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-3.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 min-[980px]:grid-cols-4 min-[1280px]:grid-cols-5 min-[1600px]:grid-cols-6 gap-2.5 sm:gap-4">
                             {sortedGames.map((game, index) => (
                                 <RandomReveal
                                     key={`collection-${game.id}`}

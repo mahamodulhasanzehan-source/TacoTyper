@@ -267,7 +267,7 @@ export default function TicTacToeGame({ user, onBackToHub, username }: TicTacToe
                 <div className="absolute inset-0 opacity-15 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 50% 50%, #38bdf8 2px, transparent 2px)', backgroundSize: '60px 60px' }}></div>
 
             {/* Top Bar - Pinned at top */}
-            <div className="flex justify-between items-center w-full max-w-lg shrink-0 pt-1 sm:pt-2 mb-2 z-10">
+            <div className="flex justify-between items-center w-full max-w-4xl shrink-0 pt-1 sm:pt-2 mb-2 z-10">
                 <button
                     onClick={() => {
                         audioService.playSound('button_click');
@@ -310,7 +310,7 @@ export default function TicTacToeGame({ user, onBackToHub, username }: TicTacToe
             </div>
 
             {/* Middle Content */}
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-lg my-auto py-1 z-10">
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-4xl my-auto py-1 z-10 min-h-0">
                 {/* Difficulty Controls */}
                 <div className="flex flex-wrap items-center justify-center gap-2 mb-2 z-10 max-w-md">
                     <div className="flex bg-neutral-900 p-1 rounded-xl border border-neutral-800">
@@ -364,7 +364,7 @@ export default function TicTacToeGame({ user, onBackToHub, username }: TicTacToe
                 {/* Game Board: Classic Intersecting Lines Grid */}
                 <div className="flex flex-col items-center justify-center z-10 w-full px-2 select-none">
                     <div 
-                        className="grid w-full aspect-square max-w-[min(88vw,360px,calc(100vh-280px))]"
+                        className="grid w-full aspect-square max-w-[min(90vw,calc(100vh-235px),720px)]"
                         style={{
                             gridTemplateColumns: `repeat(${is5x5 ? 5 : 3}, minmax(0, 1fr))`,
                             gridTemplateRows: `repeat(${is5x5 ? 5 : 3}, minmax(0, 1fr))`

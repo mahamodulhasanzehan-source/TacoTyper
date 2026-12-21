@@ -744,7 +744,7 @@ export default function SnakeGame({ onBackToHub, user, username }: SnakeGameProp
             ref={canvasRef}
             width={440}
             height={440}
-            className="w-full max-w-[min(92vw,540px,calc(100vh-240px))] aspect-square block touch-none select-none"
+            className="w-[min(92vw,calc(100vh-190px))] max-w-full aspect-square block touch-none select-none"
           />
 
           {/* Game Over Modal Overlay */}

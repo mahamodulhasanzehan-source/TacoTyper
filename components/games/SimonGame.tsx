@@ -417,7 +417,7 @@ export default function SimonGame({ onBackToHub, user, username }: SimonGameProp
             </div>
           </div>
 
-          <div className="relative aspect-square w-full max-w-[min(86vw,430px,calc(100vh-220px))] rounded-full bg-gradient-to-b from-[#2c2c32] via-[#17171b] to-[#0d0d10] p-4 sm:p-5 shadow-[0_28px_64px_rgba(0,0,0,0.92),inset_0_1px_1px_rgba(255,255,255,0.18)] border border-neutral-700/70 flex items-center justify-center">
+          <div className="relative aspect-square w-full max-w-[min(88vw,calc(100vh-205px),680px)] rounded-full bg-gradient-to-b from-[#2c2c32] via-[#17171b] to-[#0d0d10] p-4 sm:p-5 shadow-[0_28px_64px_rgba(0,0,0,0.92),inset_0_1px_1px_rgba(255,255,255,0.18)] border border-neutral-700/70 flex items-center justify-center">
             <div className="relative w-full h-full rounded-full bg-[#09090c] p-2.5 sm:p-3 shadow-[inset_0_10px_24px_rgba(0,0,0,0.95)] border-2 border-[#1f1f24] flex items-center justify-center">
               <div className="grid grid-cols-2 grid-rows-2 gap-3 sm:gap-3.5 w-full h-full rounded-full overflow-hidden p-0.5 touch-manipulation">
                 {COLOR_KEYS.map(color => {

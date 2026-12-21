@@ -384,7 +384,7 @@ export default function Game2048({ onBackToHub, user, username }: Game2048Props)
           <div
             onTouchStart={handleTouchStart}
             onTouchEnd={handleTouchEnd}
-            className="relative aspect-square w-full max-w-[min(90vw,400px,calc(100vh-230px))] max-h-[min(90vw,400px,calc(100vh-230px))] bg-[#12151f] p-2.5 sm:p-3.5 rounded-2xl shadow-2xl border-2 sm:border-3 border-neutral-800 flex items-center justify-center touch-none overflow-hidden"
+            className="relative aspect-square w-full max-w-[min(92vw,calc(100vh-210px),680px)] max-h-[min(92vw,calc(100vh-210px),680px)] bg-[#12151f] p-2.5 sm:p-3.5 rounded-2xl shadow-2xl border-2 sm:border-3 border-neutral-800 flex items-center justify-center touch-none overflow-hidden"
           >
             {/* Background Grid Slots (Static cells that never resize) */}
             <div

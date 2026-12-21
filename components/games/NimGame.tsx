@@ -286,7 +286,7 @@ export default function NimGame({ onBackToHub, user, username }: NimProps) {
           </div>
 
           {/* Nim Pyramid Stage: 1 stick (top), 3 sticks, 5 sticks, 7 sticks (bottom) */}
-          <div className="flex-1 flex flex-col items-center justify-center p-2 sm:p-4 max-w-xl mx-auto w-full overflow-hidden min-h-0">
+          <div className="flex-1 flex flex-col items-center justify-center p-2 sm:p-4 max-w-3xl mx-auto w-full overflow-hidden min-h-0">
             <div className="w-full flex flex-col items-center gap-1.5 sm:gap-2 my-auto">
               {piles.map((count, pileIdx) => {
                 const isSelected = selectedPile === pileIdx;
@@ -301,7 +301,7 @@ export default function NimGame({ onBackToHub, user, username }: NimProps) {
                         audioService.playSound('tile_click');
                       }
                     }}
-                    className={`w-full max-w-lg flex items-center justify-between px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl border-2 transition-all cursor-pointer ${
+                    className={`w-full max-w-2xl flex items-center justify-between px-3 sm:px-5 py-2 sm:py-3 rounded-xl border-2 transition-all cursor-pointer ${
                       count === 0
                         ? 'bg-neutral-950/40 border-neutral-900 opacity-40 cursor-not-allowed'
                         : isSelected
@@ -345,7 +345,7 @@ export default function NimGame({ onBackToHub, user, username }: NimProps) {
 
             {/* Compact Player Action Controls Tray - Fits on-screen with zero scroll */}
             {isPlayerTurn && selectedPile !== null && piles[selectedPile] > 0 && (
-              <div className="w-full max-w-lg bg-neutral-900/95 border border-neutral-800 p-2 sm:p-2.5 rounded-xl flex flex-col items-center gap-2 animate-fade-in shadow-xl mt-2 shrink-0">
+              <div className="w-full max-w-2xl bg-neutral-900/95 border border-neutral-800 p-2.5 sm:p-3 rounded-xl flex flex-col items-center gap-2 animate-fade-in shadow-xl mt-2 shrink-0">
                 <div className="text-[11px] sm:text-xs text-neutral-300 font-semibold uppercase tracking-wider">
                   Take sticks from Row {selectedPile + 1}
                 </div>

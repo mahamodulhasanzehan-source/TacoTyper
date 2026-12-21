@@ -348,7 +348,7 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
       className="absolute top-0 left-0 w-full h-full bg-black flex flex-col items-center p-3 md:p-6 pb-4 md:pb-6 z-50 animate-fade-in select-none"
       onClick={() => inputRef.current?.focus()}
     >
-      <div className="w-full max-w-5xl flex items-center justify-between gap-3 md:gap-6 mb-2 border-2 border-[#333] px-3 md:px-4 pt-2 pb-1.5 bg-[#111] rounded-lg relative overflow-hidden">
+      <div className="w-full max-w-[1600px] flex items-center justify-between gap-3 md:gap-6 mb-2 border-2 border-[#333] px-3 md:px-5 pt-2 pb-1.5 bg-[#111] rounded-lg relative overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-[3px] bg-neutral-900 pointer-events-none">
           <div
             className="h-full bg-red-500 transition-[width] duration-300 ease-linear"
@@ -385,7 +385,7 @@ const TypingSpeedGame: React.FC<TypingSpeedGameProps> = ({ targetText, onComplet
 
       <div
         ref={textContainerRef}
-        className="w-full max-w-5xl flex-1 min-h-0 bg-[#0d0d0d] border-2 md:border-4 border-white/80 rounded-lg p-3 md:p-5 overflow-y-auto leading-relaxed md:leading-loose text-[1.1rem] sm:text-[1.2375rem] md:text-[1.65rem] lg:text-[2.0625rem] relative shadow-[0_0_25px_rgba(255,255,255,0.06)] cursor-text select-text"
+        className="w-full max-w-[1600px] flex-1 min-h-0 bg-[#0d0d0d] border-2 md:border-4 border-white/80 rounded-lg p-4 md:p-6 overflow-y-auto leading-relaxed md:leading-loose text-[1.15rem] sm:text-[1.3rem] md:text-[1.7rem] lg:text-[2.1rem] xl:text-[2.3rem] relative shadow-[0_0_25px_rgba(255,255,255,0.06)] cursor-text select-text"
         style={{ fontFamily: '"Comic Sans MS", "Comic Sans", "Comic Neue", cursive, sans-serif' }}
         onClick={() => inputRef.current?.focus()}
       >

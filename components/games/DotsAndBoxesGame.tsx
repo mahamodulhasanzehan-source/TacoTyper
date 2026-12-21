@@ -554,7 +554,7 @@ export default function DotsAndBoxesGame({ onBackToHub, user, username }: DotsAn
                 {/* Dots and Boxes Interactive Board Container with Stable Aspect-Ratio Responsive Sizing */}
                 <div className="flex-1 min-h-0 w-full flex items-center justify-center p-2 sm:p-4">
                     <div 
-                        className="aspect-square w-full max-w-[min(100%,calc(100vh-140px),540px)] max-h-[min(100%,calc(100vh-140px),540px)] relative flex items-center justify-center p-2 sm:p-4 bg-neutral-900 border-2 sm:border-4 border-neutral-800 rounded-2xl shadow-2xl overflow-hidden"
+                        className="aspect-square w-full max-w-[min(100%,calc(100vh-140px),780px)] max-h-[min(100%,calc(100vh-140px),780px)] relative flex items-center justify-center p-2 sm:p-4 bg-neutral-900 border-2 sm:border-4 border-neutral-800 rounded-2xl shadow-2xl overflow-hidden"
                     >
                         <svg
                             className="w-full h-full block select-none touch-manipulation"

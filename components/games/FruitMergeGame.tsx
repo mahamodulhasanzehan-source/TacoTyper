@@ -643,7 +643,7 @@ export default function FruitMergeGame({ onBackToHub, user, username }: FruitMer
         <div className="flex-1 flex flex-col md:flex-row items-center justify-center p-2 sm:p-4 gap-3 md:gap-6 overflow-hidden min-h-0 min-w-0">
           <div
             ref={containerRef}
-            className="relative flex items-center justify-center max-h-full aspect-[440/640] h-full max-w-[440px] rounded-xl overflow-hidden shadow-2xl border border-neutral-800 bg-black cursor-crosshair touch-none"
+            className="relative flex items-center justify-center max-h-full max-w-full aspect-[440/640] h-full rounded-xl overflow-hidden shadow-2xl border border-neutral-800 bg-black cursor-crosshair touch-none"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}

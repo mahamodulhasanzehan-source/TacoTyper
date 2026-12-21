@@ -216,7 +216,7 @@ const SpellingBeeGame: React.FC<SpellingBeeGameProps> = ({ user, username, onBac
             <div className="absolute inset-0 opacity-15 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 80% 20%, #f59e0b 2px, transparent 2px), radial-gradient(circle at 20% 80%, #f59e0b 2px, transparent 2px)', backgroundSize: '80px 80px' }}></div>
 
             {/* Top Navigation Bar */}
-            <div className="flex justify-between items-center w-full max-w-lg shrink-0 pt-1 mb-1 z-10">
+            <div className="flex justify-between items-center w-full max-w-3xl shrink-0 pt-1 mb-1 z-10">
                 <button 
                     onClick={() => {
                         audioService.playSound('button_click');
@@ -253,7 +253,7 @@ const SpellingBeeGame: React.FC<SpellingBeeGameProps> = ({ user, username, onBac
             </div>
 
             {/* Main Content Area - Auto scales to fit remaining space without scrolling */}
-            <div className="flex-1 min-h-0 flex flex-col items-center justify-center w-full max-w-lg my-auto py-1 z-10">
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center w-full max-w-2xl my-auto py-1 z-10">
                 {loading ? (
                     <LoadingScreen text="Preparing Spelling Challenge..." color="#f59e0b" />
                 ) : wordData ? (
@@ -355,7 +355,7 @@ const SpellingBeeGame: React.FC<SpellingBeeGameProps> = ({ user, username, onBac
             </div>
 
             {/* Virtual On-Screen Keyboard - Compact & Responsive */}
-            <div className="flex flex-col gap-1 w-full max-w-lg px-1 shrink-0 pb-1 mt-auto z-10">
+            <div className="flex flex-col gap-1.5 w-full max-w-2xl px-1 shrink-0 pb-1 mt-auto z-10">
                 {KEYBOARD_ROWS.map((row, i) => (
                     <div key={i} className="flex justify-center gap-0.5 min-[380px]:gap-1 sm:gap-1.5">
                         {row.map(key => {

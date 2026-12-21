@@ -167,7 +167,7 @@ const IQGame: React.FC<IQGameProps> = ({ user, onBackToHub, username }) => {
                 <div className="absolute inset-0 opacity-15 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 20% 80%, #3b82f6 2px, transparent 2px), radial-gradient(circle at 80% 20%, #3b82f6 2px, transparent 2px)', backgroundSize: '80px 80px' }}></div>
                 
                 {/* Top Bar - Pinned at top */}
-                <div className="flex justify-between items-center w-full max-w-xl shrink-0 pt-1 sm:pt-2 mb-2 z-10">
+                <div className="flex justify-between items-center w-full max-w-3xl shrink-0 pt-1 sm:pt-2 mb-2 z-10">
                     <button 
                         onClick={() => {
                             audioService.playSound('button_click');
@@ -202,7 +202,7 @@ const IQGame: React.FC<IQGameProps> = ({ user, onBackToHub, username }) => {
                 </div>
 
                 {/* Main Area */}
-                <div className="flex-1 flex flex-col items-center justify-center w-full max-w-xl my-auto py-1 z-10">
+                <div className="flex-1 flex flex-col items-center justify-center w-full max-w-3xl my-auto py-1 z-10">
                     {/* WELCOME SCREEN */}
                     {screen === 'welcome' && (
                         <div className="bg-neutral-900/90 border border-neutral-800 p-6 sm:p-8 rounded-2xl max-w-md w-full text-center shadow-2xl animate-fade-in flex flex-col items-center">

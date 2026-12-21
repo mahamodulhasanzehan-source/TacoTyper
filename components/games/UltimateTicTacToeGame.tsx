@@ -601,7 +601,7 @@ export default function UltimateTicTacToeGame({ onBackToHub, user, username }: U
 
       {/* Main Board Arena: Massive Tic-Tac-Toe Grid with Inner Grids */}
       <div className="flex-1 flex flex-col items-center justify-center p-2 sm:p-4 min-h-0 relative select-none">
-        <div className="aspect-square w-full max-w-[min(94vw,560px,calc(100vh-170px))] max-h-[min(94vw,560px,calc(100vh-170px))] relative bg-[#090c14] border-2 sm:border-3 border-neutral-800 rounded-2xl shadow-2xl p-2 sm:p-3.5 flex items-center justify-center overflow-hidden">
+        <div className="aspect-square w-full max-w-[min(94vw,calc(100vh-160px),820px)] max-h-[min(94vw,calc(100vh-160px),820px)] relative bg-[#090c14] border-2 sm:border-3 border-neutral-800 rounded-2xl shadow-2xl p-2 sm:p-3.5 flex items-center justify-center overflow-hidden">
           
           {/* THE MASSIVE TIC-TAC-TOE 3x3 GRID - Equal intersecting lines layout */}
           <div

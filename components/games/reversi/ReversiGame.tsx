@@ -363,7 +363,7 @@ export default function ReversiGame({ onBackToHub, user, username }: ReversiGame
         </div>
 
         <div className="flex-1 flex items-center justify-center p-3 sm:p-5 relative overflow-hidden">
-          <div className="w-full max-w-[min(92vw,470px,calc(100vh-205px))] bg-[#1a1816] p-2.5 sm:p-3.5 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] border border-neutral-700/80">
+          <div className="w-full max-w-[min(92vw,calc(100vh-185px),760px)] bg-[#1a1816] p-2.5 sm:p-3.5 rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] border border-neutral-700/80">
             {/* Top column coordinates */}
             <div className="grid grid-cols-[16px_1fr] sm:grid-cols-[20px_1fr] mb-1">
               <div />

@@ -213,7 +213,7 @@ export default function WordleGame({ user, username, onBackToHub }: WordleGamePr
                 <div className="absolute inset-0 opacity-15 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 20% 30%, #22c55e 2px, transparent 2px)', backgroundSize: '70px 70px' }}></div>
 
                 {/* Top Bar - Pinned at Top */}
-                <div className="flex justify-between items-center w-full max-w-xl shrink-0 pt-1 sm:pt-2 mb-2 z-10">
+                <div className="flex justify-between items-center w-full max-w-3xl shrink-0 pt-1 sm:pt-2 mb-2 z-10">
                     <button 
                         onClick={() => {
                             audioService.playSound('button_click');
@@ -256,7 +256,7 @@ export default function WordleGame({ user, username, onBackToHub }: WordleGamePr
                 </div>
 
             {/* Middle Container for Grid & Controls */}
-            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-xl my-auto py-1 z-10">
+            <div className="flex-1 flex flex-col items-center justify-center w-full max-w-3xl my-auto py-1 z-10">
                 {/* Word Length / Hard Mode Pills */}
                 <div className="flex flex-wrap items-center justify-center gap-2 mb-3 z-10">
                     <div className="flex bg-neutral-900/90 border border-neutral-800 p-1 rounded-xl">
@@ -361,7 +361,7 @@ export default function WordleGame({ user, username, onBackToHub }: WordleGamePr
             {/* Virtual Keyboard - Pinned at Bottom */}
             {!isLoading && (
                 <>
-                    <div className="flex flex-col gap-1 sm:gap-1.5 w-full max-w-lg px-1 sm:px-2 shrink-0 pb-1 sm:pb-3 mt-auto z-10">
+                    <div className="flex flex-col gap-1.5 sm:gap-2 w-full max-w-2xl px-1 sm:px-2 shrink-0 pb-1 sm:pb-3 mt-auto z-10">
                         {keyboardRows.map((row, i) => (
                             <div key={i} className="flex justify-center gap-0.5 min-[380px]:gap-1 sm:gap-1.5">
                                 {row.map(key => {

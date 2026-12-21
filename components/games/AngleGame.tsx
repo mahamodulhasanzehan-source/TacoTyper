@@ -166,7 +166,7 @@ export default function AngleGame({ user, onBackToHub, username }: AngleGameProp
                 <div className="absolute inset-0 opacity-15 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle at 10% 20%, #d946ef 2px, transparent 2px)', backgroundSize: '70px 70px' }}></div>
 
                 {/* Top Bar - Compact Header */}
-                <div className="flex justify-between items-center w-full max-w-md shrink-0 h-10 mb-1 z-10 gap-1 sm:gap-2">
+                <div className="flex justify-between items-center w-full max-w-2xl shrink-0 h-10 mb-1 z-10 gap-1 sm:gap-2">
                     <button 
                         onClick={() => {
                             audioService.playSound('button_click');
@@ -200,10 +200,10 @@ export default function AngleGame({ user, onBackToHub, username }: AngleGameProp
                 </div>
 
                 {/* Middle Section: Responsive Protractor Dial & Feedback */}
-                <div className="flex-1 flex flex-col items-center justify-center w-full max-w-md my-auto py-1 z-10 min-h-0">
+                <div className="flex-1 flex flex-col items-center justify-center w-full max-w-2xl my-auto py-1 z-10 min-h-0">
                     {/* Protractor Dial: Scaled dynamically to viewport height */}
                     <div 
-                        className="relative w-[min(26vh,160px)] h-[min(26vh,160px)] bg-neutral-900/90 rounded-full border-4 border-neutral-700 flex items-center justify-center shadow-2xl transition-all mb-1 shrink-0"
+                        className="relative w-[min(42vh,72vw,340px)] h-[min(42vh,72vw,340px)] bg-neutral-900/90 rounded-full border-4 border-neutral-700 flex items-center justify-center shadow-2xl transition-all mb-2 shrink-0"
                     >
                         <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100">
                             {/* Reference Base Line (0 deg) */}

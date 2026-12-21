@@ -23,10 +23,10 @@ export const MiniGameCard: React.FC<MiniGameCardProps> = ({ game, featured = fal
   return (
     <div
       onClick={game.action}
-      className={`group relative w-full mx-auto cursor-pointer select-none rounded-2xl border-2 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0.5 overflow-hidden flex flex-col justify-between ${
+      className={`group relative w-full cursor-pointer select-none rounded-2xl border-2 transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0.5 overflow-hidden flex flex-col justify-between ${
         featured
-          ? 'h-[138px] sm:h-[168px] max-w-[138px] sm:max-w-[168px] p-2 sm:p-3'
-          : 'h-[140px] sm:h-[165px] max-w-[140px] sm:max-w-[165px] p-2 sm:p-2.5'
+          ? 'h-[175px] sm:h-[205px] lg:h-[230px] p-2.5 sm:p-3.5'
+          : 'h-[150px] sm:h-[175px] lg:h-[195px] p-2 sm:p-2.5'
       }`}
       style={{
         borderColor: game.color,
@@ -41,7 +41,7 @@ export const MiniGameCard: React.FC<MiniGameCardProps> = ({ game, featured = fal
       {/* Top Banner: Game Name & Live Plays Counter */}
       <div className="flex items-center justify-between gap-1 z-10 w-full mb-1.5 shrink-0">
         <span
-          className="text-[8px] sm:text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shadow-sm font-sans flex items-center gap-1 truncate max-w-[68%]"
+          className="text-[8px] sm:text-[9px] lg:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border shadow-sm font-sans flex items-center gap-1 truncate max-w-[76%]"
           style={{
             backgroundColor: `${game.color}28`,
             borderColor: `${game.color}88`,
