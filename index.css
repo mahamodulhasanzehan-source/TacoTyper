@@ -108,6 +108,10 @@ body.theme-neon button {
   background: #555;
 }
 
+html {
+  font-size: 13px;
+}
+
 html, body, #root {
   height: 100%;
 }
