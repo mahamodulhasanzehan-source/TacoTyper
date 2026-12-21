@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import {
   buildTypewriterRig,
   PAPER_TOTAL_S,
@@ -138,6 +139,14 @@ export class TypewriterScene {
     const rimLight = new THREE.DirectionalLight(0xf6d3a0, 0.95);
     rimLight.position.set(-1.5, 4.6, -5.4);
     this.scene.add(rimLight);
+
+    if (!this.isSoftwareGl) {
+      RectAreaLightUniformsLib.init();
+      const softbox = new THREE.RectAreaLight(0xfff1dc, 1.85, 6.2, 3.2);
+      softbox.position.set(0.4, 5.4, 3.6);
+      softbox.lookAt(0, 1.4, 0.2);
+      this.scene.add(softbox);
+    }
 
     const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
     this.paper = new PaperCanvasController(maxAniso, () => {

@@ -81,6 +81,71 @@ const KEY_ROWS = [
 
 const BASKET_CHARS = "QWERTYUIOPASDFGHJKLZXCVBNM,.';-".split('');
 
+function createBeveledBoxGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  cornerRadius: number,
+  bevelSize: number
+): THREE.ExtrudeGeometry {
+  const hw = Math.max(0.02, width / 2 - bevelSize);
+  const hh = Math.max(0.02, height / 2 - bevelSize);
+  const r = Math.min(cornerRadius, hw * 0.45, hh * 0.45);
+  const innerDepth = Math.max(0.01, depth - bevelSize * 2);
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + r, -hh);
+  shape.lineTo(hw - r, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  shape.lineTo(hw, hh - r);
+  shape.quadraticCurveTo(hw, hh, hw - r, hh);
+  shape.lineTo(-hw + r, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  shape.lineTo(-hw, -hh + r);
+  shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: innerDepth,
+    bevelEnabled: true,
+    bevelThickness: bevelSize,
+    bevelSize,
+    bevelSegments: 3,
+    curveSegments: 6,
+  });
+  geo.center();
+  return geo;
+}
+
+function createKeyBezelGeometry(): THREE.LatheGeometry {
+  const points = [
+    new THREE.Vector2(0.08, -0.036),
+    new THREE.Vector2(0.132, -0.036),
+    new THREE.Vector2(0.148, -0.024),
+    new THREE.Vector2(0.15, 0.018),
+    new THREE.Vector2(0.142, 0.034),
+    new THREE.Vector2(0.128, 0.038),
+    new THREE.Vector2(0.124, 0.031),
+  ];
+  return new THREE.LatheGeometry(points, 28);
+}
+
+function createPlatenKnobGeometry(): THREE.LatheGeometry {
+  const points = [
+    new THREE.Vector2(0.055, -0.17),
+    new THREE.Vector2(0.12, -0.16),
+    new THREE.Vector2(0.18, -0.12),
+    new THREE.Vector2(0.245, -0.09),
+    new THREE.Vector2(0.258, -0.03),
+    new THREE.Vector2(0.258, 0.09),
+    new THREE.Vector2(0.236, 0.14),
+    new THREE.Vector2(0.18, 0.165),
+    new THREE.Vector2(0.145, 0.165),
+    new THREE.Vector2(0.135, 0.148),
+    new THREE.Vector2(0.0, 0.148),
+  ];
+  return new THREE.LatheGeometry(points, 32);
+}
+
 function buildUniformArcLengthPaperGeometry(): THREE.BufferGeometry {
   const segX = 1;
   const segY = 64;
@@ -171,19 +236,19 @@ export function buildTypewriterRig(
       color: 0xffffff,
       map: enamel.map,
       bumpMap: enamel.bumpMap,
-      bumpScale: 0.022,
-      metalness: 0.34,
-      roughness: 0.6,
-      clearcoat: 0.24,
-      clearcoatRoughness: 0.44,
+      bumpScale: 0.024,
+      metalness: 0.36,
+      roughness: 0.56,
+      clearcoat: 0.32,
+      clearcoatRoughness: 0.38,
     })
   );
 
   const matteDarkMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0x151412,
-      metalness: 0.18,
-      roughness: 0.88,
+      metalness: 0.16,
+      roughness: 0.9,
     })
   );
 
@@ -195,35 +260,52 @@ export function buildTypewriterRig(
     })
   );
 
+  const keyGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.14,
+      roughness: 0.08,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      reflectivity: 0.9,
+      depthWrite: false,
+    })
+  );
+
   const chromeMat = trackMat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xd4d0c4,
-      metalness: 0.94,
-      roughness: 0.2,
-      clearcoat: 0.32,
-      clearcoatRoughness: 0.16,
+      color: 0xd8d4c8,
+      metalness: 0.95,
+      roughness: 0.16,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.12,
     })
   );
 
   const brushedSteelMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0x99958c,
-      metalness: 0.9,
-      roughness: 0.34,
+    new THREE.MeshPhysicalMaterial({
+      color: 0xa29d93,
+      metalness: 0.92,
+      roughness: 0.3,
+      anisotropy: 0.65,
     })
   );
 
   const brassMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xc29848,
-      metalness: 0.92,
-      roughness: 0.28,
+    new THREE.MeshPhysicalMaterial({
+      color: 0xc89e4e,
+      metalness: 0.93,
+      roughness: 0.24,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.18,
     })
   );
 
   const feltMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x4b1518,
+      color: 0x52161a,
       metalness: 0.0,
       roughness: 0.98,
     })
@@ -246,7 +328,7 @@ export function buildTypewriterRig(
     new THREE.MeshStandardMaterial({
       map: walnut.map,
       roughnessMap: walnut.roughnessMap,
-      roughness: 0.82,
+      roughness: 0.8,
       metalness: 0.05,
     })
   );
@@ -260,10 +342,16 @@ export function buildTypewriterRig(
   root.add(desk);
 
   const blotter = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(7.6, 0.03, 6.2)),
-    trackMat(new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.88, metalness: 0.04 }))
+    trackGeo(createBeveledBoxGeometry(7.7, 0.036, 6.25, 0.18, 0.012)),
+    trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x111318,
+        roughness: 0.84,
+        metalness: 0.05,
+      })
+    )
   );
-  blotter.position.set(0, 0.015, 0.35);
+  blotter.position.set(0, 0.018, 0.35);
   blotter.receiveShadow = true;
   root.add(blotter);
 
@@ -279,13 +367,14 @@ export function buildTypewriterRig(
     )
   );
   contactShadow.rotation.x = -Math.PI / 2;
-  contactShadow.position.set(0, 0.032, 0.3);
+  contactShadow.position.set(0, 0.038, 0.3);
   root.add(contactShadow);
 
   const chassisGroup = new THREE.Group();
   root.add(chassisGroup);
 
-  const footGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.28, 0.12, 20));
+  const footGeo = trackGeo(new THREE.CylinderGeometry(0.24, 0.29, 0.12, 24));
+  const footRingGeo = trackGeo(new THREE.CylinderGeometry(0.25, 0.25, 0.03, 24));
   [
     [-2.05, 0.09, -1.35],
     [2.05, 0.09, -1.35],
@@ -297,9 +386,16 @@ export function buildTypewriterRig(
     foot.castShadow = true;
     foot.receiveShadow = true;
     chassisGroup.add(foot);
+
+    const collar = new THREE.Mesh(footRingGeo, brassMat);
+    collar.position.set(fx, fy + 0.055, fz);
+    chassisGroup.add(collar);
   });
 
-  const basePlate = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.78, 0.2, 4.18)), enamelMat);
+  const basePlate = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(4.82, 0.22, 4.22, 0.14, 0.03)),
+    enamelMat
+  );
   basePlate.position.set(0, 0.24, 0.34);
   basePlate.castShadow = true;
   basePlate.receiveShadow = true;
@@ -324,9 +420,9 @@ export function buildTypewriterRig(
     new THREE.ExtrudeGeometry(cheekShape, {
       depth: 0.3,
       bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.035,
-      bevelSegments: 4,
+      bevelThickness: 0.045,
+      bevelSize: 0.038,
+      bevelSegments: 5,
     })
   );
   cheekGeo.rotateY(-Math.PI / 2);
@@ -343,18 +439,35 @@ export function buildTypewriterRig(
   rightCheek.receiveShadow = true;
   chassisGroup.add(rightCheek);
 
-  const backWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.42, 1.04, 0.42)), enamelMat);
+  // Subtle brass pinstripe accents along the outer cheek shoulders
+  const cheekTrimGeo = trackGeo(createBeveledBoxGeometry(0.024, 0.028, 1.64, 0.008, 0.006));
+  [-2.4, 2.4].forEach((cx) => {
+    const trim = new THREE.Mesh(cheekTrimGeo, brassMat);
+    trim.position.set(cx, 1.24, -0.66);
+    chassisGroup.add(trim);
+  });
+
+  const backWall = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(4.48, 1.06, 0.44, 0.08, 0.035)),
+    enamelMat
+  );
   backWall.position.set(0, 0.85, -1.5);
   backWall.castShadow = true;
   backWall.receiveShadow = true;
   chassisGroup.add(backWall);
 
-  const frontLip = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.56, 0.14, 0.18)), enamelMat);
+  const frontLip = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(4.62, 0.15, 0.2, 0.05, 0.025)),
+    enamelMat
+  );
   frontLip.position.set(0, 0.4, 2.36);
   frontLip.castShadow = true;
   chassisGroup.add(frontLip);
 
-  const frontTrim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.6, 0.032, 0.04)), brassMat);
+  const frontTrim = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(4.64, 0.034, 0.044, 0.012, 0.008)),
+    brassMat
+  );
   frontTrim.position.set(0, 0.49, 2.43);
   chassisGroup.add(frontTrim);
 
@@ -364,7 +477,10 @@ export function buildTypewriterRig(
   bridgeGroup.rotation.x = bridgeTilt;
   chassisGroup.add(bridgeGroup);
 
-  const bridgeBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.14, 0.34, 0.2)), enamelMat);
+  const bridgeBody = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(4.18, 0.36, 0.22, 0.06, 0.03)),
+    enamelMat
+  );
   bridgeBody.castShadow = true;
   bridgeBody.receiveShadow = true;
   bridgeGroup.add(bridgeBody);
@@ -374,27 +490,43 @@ export function buildTypewriterRig(
     trackMat(
       new THREE.MeshStandardMaterial({
         map: nameplateTex,
-        roughness: 0.38,
-        metalness: 0.48,
+        roughness: 0.34,
+        metalness: 0.54,
       })
     )
   );
-  nameplate.position.set(0, 0, 0.104);
+  nameplate.position.set(0, 0, 0.114);
   bridgeGroup.add(nameplate);
 
+  // Brass corner rivets pinning the nameplate escutcheon
+  const rivetGeo = trackGeo(new THREE.SphereGeometry(0.017, 10, 8));
+  [
+    [-0.95, 0.1],
+    [0.95, 0.1],
+    [-0.95, -0.1],
+    [0.95, -0.1],
+  ].forEach(([rx, ry]) => {
+    const rivet = new THREE.Mesh(rivetGeo, brassMat);
+    rivet.position.set(rx, ry, 0.114);
+    bridgeGroup.add(rivet);
+  });
+
   [-1.5, 1.5].forEach((bx) => {
-    const stripe = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.7, 0.022, 0.015)), brassMat);
-    stripe.position.set(bx, 0, 0.104);
+    const stripe = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.7, 0.022, 0.016)), brassMat);
+    stripe.position.set(bx, 0, 0.114);
     bridgeGroup.add(stripe);
   });
 
   const createRibbonSpool = (xPos: number) => {
-    const housing = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.42, 0.45, 0.42, 32, 1, true)), enamelMat);
+    const housing = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.42, 0.45, 0.42, 36, 1, true)),
+      enamelMat
+    );
     housing.position.set(xPos, 1.24, -0.02);
     housing.castShadow = true;
     chassisGroup.add(housing);
 
-    const rim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.42, 0.03, 12, 32)), brassMat);
+    const rim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.425, 0.032, 14, 36)), brassMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.set(xPos, 1.45, -0.02);
     chassisGroup.add(rim);
@@ -407,23 +539,27 @@ export function buildTypewriterRig(
     const spool = new THREE.Group();
     spool.position.set(xPos, 1.32, -0.02);
 
-    const topFlange = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.026, 28)), brushedSteelMat);
+    const topFlange = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.026, 32)), brushedSteelMat);
     topFlange.position.y = 0.085;
     spool.add(topFlange);
 
-    const botFlange = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.026, 28)), brushedSteelMat);
+    const botFlange = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.34, 0.34, 0.026, 32)), brushedSteelMat);
     botFlange.position.y = -0.085;
     spool.add(botFlange);
 
     const ribbonCoil = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.15, 24)),
-      trackMat(new THREE.MeshStandardMaterial({ color: 0x161c18, roughness: 0.9, metalness: 0.05 }))
+      trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 0.15, 28)),
+      trackMat(new THREE.MeshStandardMaterial({ color: 0x161c18, roughness: 0.92, metalness: 0.04 }))
     );
     spool.add(ribbonCoil);
 
-    const thumbNut = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.068, 0.088, 0.11, 16)), brassMat);
+    const thumbNut = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.064, 0.092, 0.11, 20)), brassMat);
     thumbNut.position.y = 0.14;
     spool.add(thumbNut);
+
+    const thumbCrown = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.072, 0.072, 0.028, 20)), chromeMat);
+    thumbCrown.position.y = 0.2;
+    spool.add(thumbCrown);
 
     for (let k = 0; k < 3; k++) {
       const a = (k * Math.PI * 2) / 3;
@@ -440,6 +576,18 @@ export function buildTypewriterRig(
   const spoolLeft = createRibbonSpool(-1.62);
   const spoolRight = createRibbonSpool(1.62);
 
+  // Small chrome ribbon-guide posts turning the ribbon cleanly toward the vibrator fork
+  const postGeo = trackGeo(new THREE.CylinderGeometry(0.026, 0.03, 0.42, 14));
+  const postCapGeo = trackGeo(new THREE.SphereGeometry(0.032, 12, 10));
+  [-1.24, 1.24].forEach((px) => {
+    const post = new THREE.Mesh(postGeo, chromeMat);
+    post.position.set(px, 1.38, -0.14);
+    chassisGroup.add(post);
+    const cap = new THREE.Mesh(postCapGeo, brassMat);
+    cap.position.set(px, 1.6, -0.14);
+    chassisGroup.add(cap);
+  });
+
   const basketWell = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.6, 0.12, 1.45)), matteDarkMat);
   basketWell.position.set(0, 0.9, -0.2);
   chassisGroup.add(basketWell);
@@ -450,7 +598,7 @@ export function buildTypewriterRig(
   const segR = 0.38;
 
   const segmentArc = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(segR, 0.058, 12, 32, Math.PI * 0.88)),
+    trackGeo(new THREE.TorusGeometry(segR, 0.06, 14, 36, Math.PI * 0.88)),
     brassMat
   );
   segmentArc.rotation.x = Math.PI / 2;
@@ -459,7 +607,7 @@ export function buildTypewriterRig(
   chassisGroup.add(segmentArc);
 
   const restArc = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(1.16, 0.068, 12, 36, Math.PI * 0.88)),
+    trackGeo(new THREE.TorusGeometry(1.16, 0.072, 14, 40, Math.PI * 0.88)),
     feltMat
   );
   restArc.rotation.x = Math.PI / 2;
@@ -471,8 +619,9 @@ export function buildTypewriterRig(
   const typebarOrder: TypebarRig[] = [];
   const barCount = BASKET_CHARS.length;
 
-  const armShaftGeo = trackGeo(new THREE.BoxGeometry(0.02, 0.032, 1.0));
-  const slugGeo = trackGeo(new THREE.BoxGeometry(0.058, 0.088, 0.072));
+  const armShaftGeo = trackGeo(new THREE.BoxGeometry(0.018, 0.032, 1.0));
+  const slugGeo = trackGeo(new THREE.BoxGeometry(0.056, 0.088, 0.074));
+  const slugCollarGeo = trackGeo(new THREE.BoxGeometry(0.042, 0.052, 0.042));
 
   BASKET_CHARS.forEach((ch, idx) => {
     const t = barCount > 1 ? idx / (barCount - 1) : 0.5;
@@ -501,8 +650,12 @@ export function buildTypewriterRig(
     arm.castShadow = true;
     pivot.add(arm);
 
+    const slugCollar = new THREE.Mesh(slugCollarGeo, brassMat);
+    slugCollar.position.set(0, 0.008, armLen - 0.03);
+    pivot.add(slugCollar);
+
     const slug = new THREE.Mesh(slugGeo, brushedSteelMat);
-    slug.position.set(0, 0.015, armLen);
+    slug.position.set(0, 0.016, armLen);
     pivot.add(slug);
 
     chassisGroup.add(pivot);
@@ -518,6 +671,17 @@ export function buildTypewriterRig(
     typebars.set(ch, rig);
     typebarOrder.push(rig);
   });
+
+  // Compact chrome V-guide alignment fork just below strike line
+  const vGuideLeft = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.016, 0.08, 0.016)), chromeMat);
+  vGuideLeft.position.set(-0.048, STRIKE_Y - 0.18, STRIKE_Z + 0.08);
+  vGuideLeft.rotation.z = 0.24;
+  chassisGroup.add(vGuideLeft);
+
+  const vGuideRight = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.016, 0.08, 0.016)), chromeMat);
+  vGuideRight.position.set(0.048, STRIKE_Y - 0.18, STRIKE_Z + 0.08);
+  vGuideRight.rotation.z = -0.24;
+  chassisGroup.add(vGuideRight);
 
   // Compact ribbon vibrator resting below the lower prompt line, rising briefly on strike
   const vibratorGroup = new THREE.Group();
@@ -540,7 +704,14 @@ export function buildTypewriterRig(
 
   chassisGroup.add(vibratorGroup);
 
-  const makeRibbonStrand = (fromX: number, fromY: number, fromZ: number, toX: number, toY: number, toZ: number) => {
+  const makeRibbonStrand = (
+    fromX: number,
+    fromY: number,
+    fromZ: number,
+    toX: number,
+    toY: number,
+    toZ: number
+  ) => {
     const start = new THREE.Vector3(fromX, fromY, fromZ);
     const end = new THREE.Vector3(toX, toY, toZ);
     const mid = start.clone().add(end).multiplyScalar(0.5);
@@ -553,8 +724,10 @@ export function buildTypewriterRig(
     strand.lookAt(end);
     chassisGroup.add(strand);
   };
-  makeRibbonStrand(-1.32, 1.34, -0.06, -0.1, VIBRATOR_REST_Y + 0.01, STRIKE_Z + 0.11);
-  makeRibbonStrand(1.32, 1.34, -0.06, 0.1, VIBRATOR_REST_Y + 0.01, STRIKE_Z + 0.11);
+  makeRibbonStrand(-1.32, 1.34, -0.06, -1.24, 1.46, -0.14);
+  makeRibbonStrand(-1.24, 1.46, -0.14, -0.1, VIBRATOR_REST_Y + 0.01, STRIKE_Z + 0.11);
+  makeRibbonStrand(1.32, 1.34, -0.06, 1.24, 1.46, -0.14);
+  makeRibbonStrand(1.24, 1.46, -0.14, 0.1, VIBRATOR_REST_Y + 0.01, STRIKE_Z + 0.11);
 
   // Fixed inner chassis support bar beneath the full-travel carriage
   const railGeo = trackGeo(new THREE.CylinderGeometry(0.062, 0.062, 4.72, 20));
@@ -581,51 +754,65 @@ export function buildTypewriterRig(
   rackBack.position.set(0, 1.44, -1.28);
   carriageGroup.add(rackBack);
 
-  const endCapGeo = trackGeo(new THREE.BoxGeometry(0.22, 0.72, 0.92));
-  const leftEnd = new THREE.Mesh(endCapGeo, enamelMat);
-  leftEnd.position.set(-2.28, PLATEN_Y - 0.02, PLATEN_Z - 0.04);
-  leftEnd.castShadow = true;
-  carriageGroup.add(leftEnd);
+  const endCapGeo = trackGeo(createBeveledBoxGeometry(0.24, 0.76, 0.96, 0.12, 0.03));
+  const collarGeo = trackGeo(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 20)).rotateZ(Math.PI / 2);
 
-  const rightEnd = new THREE.Mesh(endCapGeo, enamelMat);
-  rightEnd.position.set(2.28, PLATEN_Y - 0.02, PLATEN_Z - 0.04);
-  rightEnd.castShadow = true;
-  carriageGroup.add(rightEnd);
+  [-2.28, 2.28].forEach((ex) => {
+    const endCap = new THREE.Mesh(endCapGeo, enamelMat);
+    endCap.position.set(ex, PLATEN_Y - 0.02, PLATEN_Z - 0.04);
+    endCap.castShadow = true;
+    endCap.receiveShadow = true;
+    carriageGroup.add(endCap);
+
+    const bushing = new THREE.Mesh(collarGeo, brassMat);
+    bushing.position.set(ex + Math.sign(ex) * 0.12, PLATEN_Y, PLATEN_Z);
+    carriageGroup.add(bushing);
+  });
+
+  // Small chrome carriage release tabs tucked neatly on the upper outer shoulders of the end plates
+  const releaseTabGeo = trackGeo(createBeveledBoxGeometry(0.1, 0.16, 0.22, 0.03, 0.01));
+  [-2.28, 2.28].forEach((rx) => {
+    const tab = new THREE.Mesh(releaseTabGeo, chromeMat);
+    tab.position.set(rx + Math.sign(rx) * 0.06, PLATEN_Y + 0.36, PLATEN_Z - 0.26);
+    tab.rotation.x = -0.25;
+    carriageGroup.add(tab);
+  });
 
   const platenGroup = new THREE.Group();
   platenGroup.position.set(0, PLATEN_Y, PLATEN_Z);
   carriageGroup.add(platenGroup);
 
-  const rollerGeo = trackGeo(new THREE.CylinderGeometry(PLATEN_R, PLATEN_R, 4.34, 36));
+  const rollerGeo = trackGeo(new THREE.CylinderGeometry(PLATEN_R, PLATEN_R, 4.34, 40));
   rollerGeo.rotateZ(Math.PI / 2);
   const platenRoller = new THREE.Mesh(rollerGeo, rubberMat);
   platenRoller.castShadow = true;
   platenRoller.receiveShadow = true;
   platenGroup.add(platenRoller);
 
-  const axleGeo = trackGeo(new THREE.CylinderGeometry(0.06, 0.06, 5.32, 16));
+  const axleGeo = trackGeo(new THREE.CylinderGeometry(0.06, 0.06, 5.36, 16));
   axleGeo.rotateZ(Math.PI / 2);
   platenGroup.add(new THREE.Mesh(axleGeo, chromeMat));
 
-  const knobGeo = trackGeo(new THREE.CylinderGeometry(0.25, 0.25, 0.34, 24));
-  knobGeo.rotateZ(Math.PI / 2);
-  const knobCapGeo = trackGeo(new THREE.CylinderGeometry(0.14, 0.14, 0.38, 16));
-  knobCapGeo.rotateZ(Math.PI / 2);
-  const knurlGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.03, 0.03));
+  const knobGeo = trackGeo(createPlatenKnobGeometry());
+  const knobCapGeo = trackGeo(new THREE.CylinderGeometry(0.132, 0.132, 0.04, 24)).rotateZ(Math.PI / 2);
+  const knurlGeo = trackGeo(new THREE.BoxGeometry(0.15, 0.024, 0.024));
 
   [-2.74, 2.74].forEach((kx) => {
+    const side = Math.sign(kx);
     const knob = new THREE.Mesh(knobGeo, rubberMat);
     knob.position.set(kx, 0, 0);
+    knob.rotation.z = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    knob.castShadow = true;
     platenGroup.add(knob);
 
     const cap = new THREE.Mesh(knobCapGeo, brassMat);
-    cap.position.set(kx, 0, 0);
+    cap.position.set(kx + side * 0.145, 0, 0);
     platenGroup.add(cap);
 
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI * 2) / 8;
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI * 2) / 10;
       const ridge = new THREE.Mesh(knurlGeo, matteDarkMat);
-      ridge.position.set(kx, Math.sin(a) * 0.255, Math.cos(a) * 0.255);
+      ridge.position.set(kx + side * 0.02, Math.sin(a) * 0.258, Math.cos(a) * 0.258);
       platenGroup.add(ridge);
     }
   });
@@ -635,14 +822,20 @@ export function buildTypewriterRig(
   const tableY = PAPER_START_Y + midD * Math.cos(PAPER_TILT_BACK);
   const tableZ = PAPER_START_Z - midD * Math.sin(PAPER_TILT_BACK) - 0.095;
 
-  const paperTable = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, PAPER_FLAT_LEN * 0.96, 0.07)), enamelMat);
+  const paperTable = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(4.24, PAPER_FLAT_LEN * 0.96, 0.078, 0.06, 0.016)),
+    enamelMat
+  );
   paperTable.position.set(0, tableY, tableZ);
   paperTable.rotation.x = -PAPER_TILT_BACK;
   paperTable.castShadow = true;
   paperTable.receiveShadow = true;
   carriageGroup.add(paperTable);
 
-  const tableTrim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.22, 0.04, 0.085)), brassMat);
+  const tableTrim = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(4.26, 0.044, 0.09, 0.015, 0.008)),
+    brassMat
+  );
   tableTrim.position.set(
     0,
     PAPER_START_Y + PAPER_FLAT_LEN * 0.96 * Math.cos(PAPER_TILT_BACK),
@@ -651,24 +844,56 @@ export function buildTypewriterRig(
   tableTrim.rotation.x = -PAPER_TILT_BACK;
   carriageGroup.add(tableTrim);
 
+  // Sliding brass margin stops perched cleanly on the upper paper-table rail (never occluding text)
+  const stopGeo = trackGeo(createBeveledBoxGeometry(0.11, 0.095, 0.115, 0.015, 0.008));
+  [-1.78, 1.78].forEach((mx) => {
+    const stop = new THREE.Mesh(stopGeo, chromeMat);
+    stop.position.set(
+      mx,
+      PAPER_START_Y + PAPER_FLAT_LEN * 0.97 * Math.cos(PAPER_TILT_BACK),
+      PAPER_START_Z - PAPER_FLAT_LEN * 0.97 * Math.sin(PAPER_TILT_BACK) - 0.095
+    );
+    stop.rotation.x = -PAPER_TILT_BACK;
+    carriageGroup.add(stop);
+  });
+
+  // Chrome wire paper-support arch tucked strictly behind the paper table
+  const supportStartD = PAPER_FLAT_LEN * 0.72;
+  const supportTopD = PAPER_FLAT_LEN * 1.13;
+  const archCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.78, PAPER_START_Y + supportStartD * Math.cos(PAPER_TILT_BACK), PAPER_START_Z - supportStartD * Math.sin(PAPER_TILT_BACK) - 0.155),
+    new THREE.Vector3(-0.62, PAPER_START_Y + supportTopD * Math.cos(PAPER_TILT_BACK), PAPER_START_Z - supportTopD * Math.sin(PAPER_TILT_BACK) - 0.155),
+    new THREE.Vector3(0.62, PAPER_START_Y + supportTopD * Math.cos(PAPER_TILT_BACK), PAPER_START_Z - supportTopD * Math.sin(PAPER_TILT_BACK) - 0.155),
+    new THREE.Vector3(0.78, PAPER_START_Y + supportStartD * Math.cos(PAPER_TILT_BACK), PAPER_START_Z - supportStartD * Math.sin(PAPER_TILT_BACK) - 0.155),
+  ]);
+  const supportArch = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(archCurve, 24, 0.018, 8, false)), chromeMat);
+  carriageGroup.add(supportArch);
+
   // Uniform 1:1 arc-length curved + flat paper sheet
   const paperMesh = new THREE.Mesh(trackGeo(buildUniformArcLengthPaperGeometry()), paperMat);
   paperMesh.receiveShadow = true;
   carriageGroup.add(paperMesh);
 
-  // Chrome paper bail bar tucked cleanly on lower curve (never blocks text)
+  // Chrome paper bail bar tucked cleanly on lower curve (never blocks text) + side mounting arms
   const bailAngle = -0.58;
   const bailY = PLATEN_Y + PAPER_R * Math.sin(bailAngle);
   const bailZ = PLATEN_Z + PAPER_R * Math.cos(bailAngle) + 0.04;
-  const bailGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.024, 4.3, 14));
+  const bailGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.024, 4.38, 16));
   bailGeo.rotateZ(Math.PI / 2);
   const bailBar = new THREE.Mesh(bailGeo, chromeMat);
   bailBar.position.set(0, bailY, bailZ);
   carriageGroup.add(bailBar);
 
+  [-2.17, 2.17].forEach((bx) => {
+    const bracket = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.036, 0.055, 0.4)), chromeMat);
+    bracket.position.set(bx, bailY + 0.03, bailZ - 0.18);
+    bracket.rotation.x = 0.2;
+    carriageGroup.add(bracket);
+  });
+
   [-1.35, 1.35].forEach((bx) => {
     const roller = new THREE.Mesh(
-      trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 0.18, 16)).rotateZ(Math.PI / 2),
+      trackGeo(new THREE.CylinderGeometry(0.052, 0.052, 0.19, 18)).rotateZ(Math.PI / 2),
       rubberMat
     );
     roller.position.set(bx, bailY, bailZ);
@@ -689,30 +914,43 @@ export function buildTypewriterRig(
   ruler.rotation.x = -0.24;
   carriageGroup.add(ruler);
 
-  // Carriage Return Lever
+  // Carriage Return Lever with machined collar hub & contoured paddle
   const returnLeverGroup = new THREE.Group();
   returnLeverGroup.position.set(-2.28, PLATEN_Y + 0.24, PLATEN_Z + 0.18);
+
+  const leverHub = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.09, 0.11, 0.09, 20)), chromeMat);
+  leverHub.position.set(0, -0.02, 0);
+  returnLeverGroup.add(leverHub);
+
   const leverCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
     new THREE.Vector3(-0.34, 0.2, 0.15),
     new THREE.Vector3(-0.42, 0.26, 0.72),
     new THREE.Vector3(-0.18, 0.26, 1.06),
   ]);
-  const leverMesh = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(leverCurve, 20, 0.042, 10, false)), chromeMat);
+  const leverMesh = new THREE.Mesh(trackGeo(new THREE.TubeGeometry(leverCurve, 24, 0.044, 12, false)), chromeMat);
   leverMesh.castShadow = true;
   returnLeverGroup.add(leverMesh);
 
-  const leverPaddle = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.24, 0.22, 0.055)), chromeMat);
+  const leverPaddle = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(0.25, 0.23, 0.06, 0.04, 0.014)),
+    chromeMat
+  );
   leverPaddle.position.set(-0.18, 0.26, 1.09);
   leverPaddle.rotation.y = 0.35;
+  leverPaddle.castShadow = true;
   returnLeverGroup.add(leverPaddle);
   carriageGroup.add(returnLeverGroup);
 
-  // Staggered 4-Row Vintage Round Keys
+  // Staggered 4-Row Vintage Round Keys with Lathe brass bezels, mechanical levers & domed glass caps
   const keys = new Map<string, KeyRig>();
-  const ringGeo = trackGeo(new THREE.CylinderGeometry(0.146, 0.146, 0.064, 24));
-  const stemGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.024, 0.45, 8));
-  const topGeo = trackGeo(new THREE.CircleGeometry(0.126, 24));
+  const bezelGeo = trackGeo(createKeyBezelGeometry());
+  const stemGeo = trackGeo(new THREE.CylinderGeometry(0.024, 0.024, 0.45, 10));
+  const armLeverGeo = trackGeo(new THREE.BoxGeometry(0.022, 0.026, 0.85));
+  const topGeo = trackGeo(new THREE.CircleGeometry(0.125, 28));
+  const glassDomeGeo = trackGeo(
+    new THREE.SphereGeometry(0.126, 20, 8, 0, Math.PI * 2, 0, 0.38)
+  );
 
   KEY_ROWS.forEach((row, rIdx) => {
     const zBase = 1.02 + rIdx * 0.335;
@@ -729,18 +967,28 @@ export function buildTypewriterRig(
       stem.position.y = -0.22;
       kGroup.add(stem);
 
-      const ring = new THREE.Mesh(ringGeo, brassMat);
+      const keyArm = new THREE.Mesh(armLeverGeo, brushedSteelMat);
+      keyArm.position.set(0, -0.36, -0.38);
+      keyArm.rotation.x = -0.14;
+      kGroup.add(keyArm);
+
+      const ring = new THREE.Mesh(bezelGeo, brassMat);
       ring.castShadow = true;
       kGroup.add(ring);
 
       const capTex = trackTex(createKeycapTexture(label, maxAnisotropy));
       const cap = new THREE.Mesh(
         topGeo,
-        trackMat(new THREE.MeshStandardMaterial({ map: capTex, roughness: 0.28, metalness: 0.1 }))
+        trackMat(new THREE.MeshStandardMaterial({ map: capTex, roughness: 0.24, metalness: 0.12 }))
       );
       cap.rotation.x = -Math.PI / 2;
-      cap.position.y = 0.033;
+      cap.position.y = 0.032;
       kGroup.add(cap);
+
+      const dome = new THREE.Mesh(glassDomeGeo, keyGlassMat);
+      dome.scale.y = 0.42;
+      dome.position.y = -0.015;
+      kGroup.add(dome);
 
       chassisGroup.add(kGroup);
       keys.set(label, { char: label, mesh: kGroup, restY: yBase, pressOffset: 0, pressTarget: 0 });
@@ -750,26 +998,71 @@ export function buildTypewriterRig(
   const spaceGroup = new THREE.Group();
   const spaceRestY = 0.47;
   spaceGroup.position.set(0, spaceRestY, 2.26);
-  const spaceBar = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(2.38, 0.088, 0.22)), rubberMat);
+  const spaceBar = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(2.4, 0.095, 0.23, 0.055, 0.02)),
+    rubberMat
+  );
   spaceBar.castShadow = true;
   spaceGroup.add(spaceBar);
 
+  const spaceCapGeo = trackGeo(createBeveledBoxGeometry(0.06, 0.1, 0.24, 0.02, 0.008));
+  [-1.18, 1.18].forEach((sx) => {
+    const cap = new THREE.Mesh(spaceCapGeo, brassMat);
+    cap.position.set(sx, 0, 0);
+    spaceGroup.add(cap);
+  });
+
   [-0.86, 0.86].forEach((sx) => {
-    const sStem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.028, 0.028, 0.24, 8)), chromeMat);
+    const sStem = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.028, 0.028, 0.24, 10)), chromeMat);
     sStem.position.set(sx, -0.1, 0);
     spaceGroup.add(sStem);
   });
   chassisGroup.add(spaceGroup);
   const spaceKey: KeyRig = { char: ' ', mesh: spaceGroup, restY: spaceRestY, pressOffset: 0, pressTarget: 0 };
 
-  const penBody = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.044, 0.038, 2.25, 16)).rotateZ(Math.PI / 2),
+  // Composite vintage brass fountain pen resting off to the right side of the walnut desk
+  const penGroup = new THREE.Group();
+  penGroup.position.set(3.25, 0.072, 1.35);
+  penGroup.rotation.y = 0.92;
+
+  const penBarrel = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.044, 0.036, 1.65, 20)).rotateZ(Math.PI / 2),
     brassMat
   );
-  penBody.position.set(3.25, 0.072, 1.35);
-  penBody.rotation.y = 0.92;
-  penBody.castShadow = true;
-  root.add(penBody);
+  penBarrel.castShadow = true;
+  penGroup.add(penBarrel);
+
+  const penBand = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.047, 0.047, 0.08, 20)).rotateZ(Math.PI / 2),
+    chromeMat
+  );
+  penBand.position.x = -0.32;
+  penGroup.add(penBand);
+
+  const penGrip = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.038, 0.03, 0.34, 18)).rotateZ(Math.PI / 2),
+    matteDarkMat
+  );
+  penGrip.position.x = -0.96;
+  penGrip.castShadow = true;
+  penGroup.add(penGrip);
+
+  const penNib = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(0.024, 0.22, 14)).rotateZ(Math.PI / 2),
+    brassMat
+  );
+  penNib.position.x = -1.22;
+  penNib.castShadow = true;
+  penGroup.add(penNib);
+
+  const penClip = new THREE.Mesh(
+    trackGeo(createBeveledBoxGeometry(0.58, 0.014, 0.022, 0.005, 0.003)),
+    chromeMat
+  );
+  penClip.position.set(0.32, 0.052, 0);
+  penGroup.add(penClip);
+
+  root.add(penGroup);
 
   return {
     root,

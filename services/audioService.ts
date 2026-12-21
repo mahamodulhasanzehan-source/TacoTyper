@@ -115,15 +115,15 @@ class AudioService {
         if (!this.mechLoading) this.preloadMechSounds();
         const jitter = 0.95 + Math.random() * 0.11;
         if (type === 'mech_space') {
-          if (this.playMechSample(0.462, 0.8 * jitter)) return;
+          if (this.playMechSample(0.554, 0.8 * jitter)) return;
         } else if (type === 'mech_error') {
-          this.playMechSample(0.308, 0.72 * jitter);
+          this.playMechSample(0.37, 0.72 * jitter);
           const osc = this.audioCtx.createOscillator();
           const gain = this.audioCtx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(165, now);
           osc.frequency.exponentialRampToValueAtTime(108, now + 0.085);
-          gain.gain.setValueAtTime(0.0242, now);
+          gain.gain.setValueAtTime(0.029, now);
           gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
           osc.connect(gain);
           gain.connect(this.audioCtx.destination);
@@ -131,7 +131,7 @@ class AudioService {
           osc.stop(now + 0.095);
           return;
         } else {
-          if (this.playMechSample(0.418, jitter)) return;
+          if (this.playMechSample(0.502, jitter)) return;
         }
         // Fallback crisp click before samples finish decoding
         const osc = this.audioCtx.createOscillator();
@@ -139,7 +139,7 @@ class AudioService {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(type === 'mech_space' ? 280 : 900, now);
         osc.frequency.exponentialRampToValueAtTime(140, now + 0.028);
-        gain.gain.setValueAtTime(0.044, now);
+        gain.gain.setValueAtTime(0.053, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
         osc.connect(gain);
         gain.connect(this.audioCtx.destination);
