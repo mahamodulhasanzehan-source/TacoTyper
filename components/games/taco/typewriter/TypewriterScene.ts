@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   buildTypewriterRig,
@@ -18,33 +17,10 @@ import {
   PaperRenderState,
 } from './typewriterTextures';
 
-export type TypewriterCameraPreset = 'typing' | 'closeup' | 'side' | 'overview';
-
-interface CameraPose {
-  pos: THREE.Vector3;
-  target: THREE.Vector3;
-}
-
 const LINE_WORLD_HEIGHT = (PAPER_LINE_HEIGHT / PAPER_CANVAS_H) * PAPER_TOTAL_S;
 
-const CAMERA_PRESETS: Record<TypewriterCameraPreset, CameraPose> = {
-  typing: {
-    pos: new THREE.Vector3(0, 3.65, 6.95),
-    target: new THREE.Vector3(0, 2.25, -0.52),
-  },
-  closeup: {
-    pos: new THREE.Vector3(0, 3.05, 3.85),
-    target: new THREE.Vector3(0, 2.58, -0.82),
-  },
-  side: {
-    pos: new THREE.Vector3(6.2, 3.4, 4.2),
-    target: new THREE.Vector3(0, 1.9, -0.35),
-  },
-  overview: {
-    pos: new THREE.Vector3(-3.8, 5.4, 7.4),
-    target: new THREE.Vector3(0, 1.75, -0.25),
-  },
-};
+const FRONT_CAMERA_POS = new THREE.Vector3(0, 3.65, 6.95);
+const FRONT_CAMERA_TARGET = new THREE.Vector3(0, 2.25, -0.52);
 
 function detectSoftwareGl(): boolean {
   try {
@@ -65,7 +41,6 @@ export class TypewriterScene {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
-  private controls: OrbitControls;
   private rig: TypewriterRig;
   private paper: PaperCanvasController;
   private isSoftwareGl: boolean;
@@ -90,10 +65,6 @@ export class TypewriterScene {
   private spoolAngle = 0;
   private strikeCount = 0;
 
-  private cameraTransitionActive = false;
-  private targetCamPos = new THREE.Vector3();
-  private targetCamLook = new THREE.Vector3();
-
   private latestPaperState: PaperRenderState = {
     pastLines: [],
     activeLines: [],
@@ -116,9 +87,7 @@ export class TypewriterScene {
     const w = Math.max(container.clientWidth, 1);
     const h = Math.max(container.clientHeight, 1);
     this.camera = new THREE.PerspectiveCamera(38, w / h, 0.1, 70);
-    const aspectScale = w / h < 1.25 ? Math.min(1.55, 1.25 / (w / h)) : 1;
-    const initOffset = CAMERA_PRESETS.typing.pos.clone().sub(CAMERA_PRESETS.typing.target).multiplyScalar(aspectScale);
-    this.camera.position.copy(CAMERA_PRESETS.typing.target).add(initOffset);
+    this.applyFrontCamera(w, h);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
@@ -171,19 +140,6 @@ export class TypewriterScene {
     this.rig = buildTypewriterRig(this.paper.texture, maxAniso);
     this.scene.add(this.rig.root);
 
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.copy(CAMERA_PRESETS.typing.target);
-    this.controls.enableDamping = !this.isSoftwareGl;
-    this.controls.dampingFactor = 0.07;
-    this.controls.minDistance = 2.6;
-    this.controls.maxDistance = 12.5;
-    this.controls.maxPolarAngle = Math.PI * 0.48;
-    this.controls.minPolarAngle = 0.16;
-    this.controls.addEventListener('start', () => {
-      this.cameraTransitionActive = false;
-    });
-    this.controls.update();
-
     this.paper.render(this.latestPaperState);
 
     if (!this.isSoftwareGl) {
@@ -197,23 +153,22 @@ export class TypewriterScene {
     this.tick();
   }
 
+  private applyFrontCamera(w: number, h: number) {
+    const aspect = w / h;
+    const aspectScale = aspect < 1.25 ? Math.min(1.55, 1.25 / aspect) : 1;
+    const offset = FRONT_CAMERA_POS.clone().sub(FRONT_CAMERA_TARGET).multiplyScalar(aspectScale);
+    this.camera.position.copy(FRONT_CAMERA_TARGET).add(offset);
+    this.camera.lookAt(FRONT_CAMERA_TARGET);
+  }
+
   private handleResize() {
     if (this.destroyed) return;
     const w = Math.max(this.container.clientWidth, 1);
     const h = Math.max(this.container.clientHeight, 1);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.applyFrontCamera(w, h);
     this.renderer.setSize(w, h);
-  }
-
-  setCameraPreset(preset: TypewriterCameraPreset) {
-    const pose = CAMERA_PRESETS[preset];
-    const aspect = Math.max(this.container.clientWidth, 1) / Math.max(this.container.clientHeight, 1);
-    const scale = aspect < 1.25 ? Math.min(1.55, 1.25 / aspect) : 1;
-    const offset = pose.pos.clone().sub(pose.target).multiplyScalar(scale);
-    this.targetCamPos.copy(pose.target).add(offset);
-    this.targetCamLook.copy(pose.target);
-    this.cameraTransitionActive = true;
   }
 
   updatePaper(state: Omit<PaperRenderState, 'scrollLines' | 'showCursor' | 'flashState'>) {
@@ -317,20 +272,6 @@ export class TypewriterScene {
     const now = performance.now();
     const dt = Math.min((now - this.lastTime) / 1000, 0.05);
     this.lastTime = now;
-
-    // Smooth camera preset damping
-    if (this.cameraTransitionActive) {
-      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.targetCamPos.x, 6.5, dt);
-      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, this.targetCamPos.y, 6.5, dt);
-      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, this.targetCamPos.z, 6.5, dt);
-      this.controls.target.x = THREE.MathUtils.damp(this.controls.target.x, this.targetCamLook.x, 6.5, dt);
-      this.controls.target.y = THREE.MathUtils.damp(this.controls.target.y, this.targetCamLook.y, 6.5, dt);
-      this.controls.target.z = THREE.MathUtils.damp(this.controls.target.z, this.targetCamLook.z, 6.5, dt);
-      if (this.camera.position.distanceToSquared(this.targetCamPos) < 0.0004) {
-        this.cameraTransitionActive = false;
-      }
-    }
-    this.controls.update();
 
     // Cursor blink
     this.cursorBlinkTime += dt;
@@ -446,7 +387,6 @@ export class TypewriterScene {
     cancelAnimationFrame(this.frameId);
     window.clearTimeout(this.frameId);
     this.resizeObserver.disconnect();
-    this.controls.dispose();
     this.paper.dispose();
     this.rig.disposables.geometries.forEach((g) => g.dispose());
     this.rig.disposables.materials.forEach((m) => m.dispose());

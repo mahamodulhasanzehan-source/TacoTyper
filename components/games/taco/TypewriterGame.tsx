@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { TypewriterCameraPreset, TypewriterScene } from './typewriter/TypewriterScene';
+import { TypewriterScene } from './typewriter/TypewriterScene';
 import { PAPER_LINE_CHARS } from './typewriter/typewriterTextures';
 import { pickTypewriterPassage, wrapPassageToLines } from './typewriter/typewriterPrompts';
 import { typewriterAudio } from './typewriter/typewriterAudio';
@@ -24,13 +24,6 @@ interface PaperSession {
 }
 
 const SESSION_SECONDS = 60;
-
-const CAMERA_OPTIONS: Array<{ id: TypewriterCameraPreset; label: string }> = [
-  { id: 'typing', label: 'Typing' },
-  { id: 'closeup', label: 'Close-Up' },
-  { id: 'side', label: 'Side' },
-  { id: 'overview', label: 'Overview' },
-];
 
 function buildFreshSession(used: Set<string>): PaperSession {
   const first = pickTypewriterPassage(used);
@@ -119,9 +112,6 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
   const [accuracy, setAccuracy] = useState(100);
   const [passagesDone, setPassagesDone] = useState(0);
   const [started, setStarted] = useState(false);
-  const [cameraPreset, setCameraPreset] = useState<TypewriterCameraPreset>('typing');
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [controlsOpen, setControlsOpen] = useState(true);
 
   onCompleteRef.current = onComplete;
   onQuitRef.current = onQuit;
@@ -172,25 +162,6 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
     },
     []
   );
-
-  const resetSheet = useCallback(() => {
-    usedPassagesRef.current = new Set();
-    sessionRef.current = buildFreshSession(usedPassagesRef.current);
-    finishedRef.current = false;
-    startTimeRef.current = null;
-    pausedElapsedRef.current = 0;
-    totalKeysRef.current = 0;
-    correctKeysRef.current = 0;
-    setStarted(false);
-    setTimeLeft(SESSION_SECONDS);
-    setWpm(0);
-    setAccuracy(100);
-    setPassagesDone(0);
-    sceneRef.current?.triggerPaperFeed(2.1, true);
-    typewriterAudio.playCarriageReturn();
-    syncPaper();
-    inputRef.current?.focus({ preventScroll: true });
-  }, [syncPaper]);
 
   const advanceLineOrParagraph = useCallback(() => {
     const s = sessionRef.current;
@@ -378,21 +349,6 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
     e.target.value = '';
   };
 
-  const handleCameraPreset = (preset: TypewriterCameraPreset) => {
-    setCameraPreset(preset);
-    sceneRef.current?.setCameraPreset(preset);
-    inputRef.current?.focus({ preventScroll: true });
-  };
-
-  const handleToggleSound = () => {
-    setSoundEnabled((prev) => {
-      const next = !prev;
-      typewriterAudio.setEnabled(next);
-      return next;
-    });
-    inputRef.current?.focus({ preventScroll: true });
-  };
-
   const focusTyping = () => {
     inputRef.current?.focus({ preventScroll: true });
   };
@@ -403,7 +359,7 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
       onClick={focusTyping}
     >
       {/* Isolated WebGL canvas mount */}
-      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <div ref={mountRef} className="w-full h-full cursor-text" />
 
       {/* Hidden input for mobile virtual keyboards */}
       <input
@@ -480,67 +436,9 @@ const TypewriterGame: React.FC<TypewriterGameProps> = ({ onComplete, onQuit, pau
       {!started && (
         <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 px-3 py-1 bg-[#0c0e12]/90 border border-neutral-700/80 text-[11px] font-mono text-neutral-300 whitespace-nowrap">
           Start typing to strike the keys · <span className="text-emerald-400">Green</span> hit ·{' '}
-          <span className="text-red-400">Red</span> miss · Drag to orbit
+          <span className="text-red-400">Red</span> miss
         </div>
       )}
-
-      {/* Single collapsible bottom dock */}
-      <div
-        className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center max-w-[96vw]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={() => setControlsOpen((o) => !o)}
-          className="px-3 py-1 text-[10px] font-mono uppercase tracking-wider text-neutral-300 hover:text-white bg-[#0e1116]/95 border border-neutral-700 border-b-0 cursor-pointer transition-colors"
-        >
-          {controlsOpen ? '▾ Hide Controls' : '▴ Show Controls'}
-        </button>
-
-        {controlsOpen && (
-          <div className="flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-2 bg-[#0c0e12]/95 border border-neutral-700 shadow-2xl">
-            {CAMERA_OPTIONS.map((cam) => {
-              const active = cameraPreset === cam.id;
-              return (
-                <button
-                  key={cam.id}
-                  type="button"
-                  onClick={() => handleCameraPreset(cam.id)}
-                  className={`px-2.5 py-1 text-[11px] font-mono uppercase tracking-wider border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-blue-600/25 border-blue-500 text-blue-300'
-                      : 'bg-neutral-900 border-neutral-700 text-neutral-300 hover:text-white hover:border-neutral-500'
-                  }`}
-                >
-                  {cam.label}
-                </button>
-              );
-            })}
-
-            <span className="hidden sm:block w-px h-5 bg-neutral-700 mx-0.5" aria-hidden="true" />
-
-            <button
-              type="button"
-              onClick={handleToggleSound}
-              className={`px-2.5 py-1 text-[11px] font-mono uppercase tracking-wider border transition-colors cursor-pointer ${
-                soundEnabled
-                  ? 'bg-emerald-600/20 border-emerald-500/80 text-emerald-300'
-                  : 'bg-neutral-900 border-red-500/70 text-red-300'
-              }`}
-            >
-              {soundEnabled ? 'Sound On' : 'Muted'}
-            </button>
-
-            <button
-              type="button"
-              onClick={resetSheet}
-              className="px-2.5 py-1 text-[11px] font-mono uppercase tracking-wider bg-neutral-900 hover:bg-neutral-800 border border-neutral-700 hover:border-red-500/80 text-neutral-200 transition-colors cursor-pointer"
-            >
-              New Sheet
-            </button>
-          </div>
-        )}
-      </div>
     </div>
   );
 };
