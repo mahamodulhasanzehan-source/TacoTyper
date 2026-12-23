@@ -170,7 +170,7 @@ export default function DeadTriggerGame({ onBackToHub }: DeadTriggerGameProps) {
     <div className="w-full h-full relative overflow-hidden bg-black">
       <iframe
         ref={iframeRef}
-        src="/DeadTrigger.html"
+        src="/Dead Trigger.html"
         title="Dead Trigger"
         onLoad={attachIframeListeners}
         className="w-full h-full border-0 block"
